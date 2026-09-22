@@ -1,107 +1,219 @@
-# Extended Introduction — Paper 2: Seizure Forecasting
+# Extended Introduction — Paper 2: Seizure Forecasting, From Tiny Examples Up
 
 **Audience:** readers with no medical or machine-learning background.
-**Builds on:** Paper 1 (`eeg-foundation-benchmark`). This paper reuses Paper 1's pretrained EEG encoder and preprocessing pipeline as frozen inputs and adds forecasting on top. All citations below are reused from `docs/INTRODUCTION.md` in this repository.
+Every technical term is first built on a tiny concrete example, then named.
+**Builds on:** Paper 1 (`eeg-foundation-benchmark`); this repo reuses Paper 1's
+pretrained encoder and adds forecasting on top. Citations refer to
+[INTRODUCTION.md](INTRODUCTION.md) in this repository.
+
+**Concept figure:** the forecasting pipeline — continuous EEG → Paper 1
+preprocessing → frozen foundation encoder → forecasting head → warnings scored
+on an SPH/SOP timeline — rendered in Mermaid at
+[figures/concept_figure.md](figures/concept_figure.md).
 
 ---
 
-## 1. Epilepsy and seizures, in plain terms
+## 1. A signal is just a list of numbers
 
-Your brain runs on electricity. Billions of nerve cells (neurons) talk to each other with tiny electrical pulses, and those pulses can be picked up by sensors placed on the scalp. That recording is called an **EEG** (electroencephalogram) — literally "writing down the brain's electricity." An EEG looks like a set of wiggly lines, one line per sensor, changing over time.
+Start tiny. Here is a complete brain-wave stand-in, eight numbers:
 
-**Epilepsy** is a common brain condition (about 1 in 26 people develop it in their lifetime) in which, every so often, a large group of neurons starts firing together in an abnormal, runaway rhythm. That event is a **seizure**. Depending on where and how widely it spreads, a seizure can look like a few seconds of staring blankly, uncontrolled shaking of the body, or a fall with loss of consciousness. Many seizures pass on their own, but they are dangerous when they happen at the wrong moment: while driving, swimming, crossing a street, or standing on stairs. For people whose seizures are not fully controlled by medication, the hardest part is often not the seizure itself but **never knowing when the next one will come**. That uncertainty restricts jobs, travel, independence, and peace of mind.
+```
+time:   1   2   3   4   5   6   7   8
+value:  0   3   0  -3   0   3   0  -3
+```
 
-## 2. Detection vs. forecasting: reporting rain vs. the weather warning
+Connect the dots: up, down, up, down — a wiggle. An **EEG**
+(electroencephalogram) is exactly this, one wiggly list per sensor on the
+scalp, sampled hundreds of times per second. The pattern above repeats every
+4 steps; if the 8 steps span one second, it wiggles twice per second — a
+"2 Hz" rhythm, where **frequency** is just a fancy word for *repeats per
+second*. Brains produce characteristic rhythms: slow swells in deep sleep,
+medium "alpha" ripples in relaxed wakefulness, fast chatter in concentration.
 
-There are two very different things a computer program could do with an EEG:
+**Epilepsy** is a common condition (about 1 in 26 people develop it) in which,
+every so often, a large group of neurons starts firing together in a runaway
+rhythm — a **seizure**. On the wiggly lines, a seizure looks like rhythmic
+spikes that grow, evolve, and spread — an electrical storm interrupting the
+weather. Many seizures pass on their own, but they are dangerous at the wrong
+moment: driving, swimming, stairs. For people whose seizures aren't controlled
+by medication, the hardest part is often **never knowing when the next one
+will come**.
 
-- **Detection** means noticing a seizure *while it is happening* (or just after it starts). This is like a weather report that tells you it is raining right now. Useful — a hospital monitor that detects seizures can call a nurse — but it does not give the patient any time to prepare.
-- **Forecasting** (also called *prediction*) means warning *minutes before* a seizure starts. This is the weather warning: "heavy rain expected in the next 30 minutes — take an umbrella." A warning gives the patient time to sit down somewhere safe, stop driving, alert someone, or in some systems trigger an automatic treatment.
+## 2. Detection vs. forecasting: rain report vs. weather warning
 
-Forecasting is much harder than detection. During a seizure, the EEG shows obvious storm-like patterns that even simple algorithms can spot. *Before* a seizure, the brain often looks almost normal; the warning signs, if they exist, are subtle and slow-building. A landmark scientific review by Mormann and colleagues [14] — the "long and winding road" paper — showed that many early forecasting claims collapsed when tested honestly on long, continuous recordings with proper statistics. So the field learned to be skeptical, and any modern forecasting study must prove itself under strict conditions.
+Two different jobs:
 
-Here is the hopeful news. A few years ago, the same "learn first from huge amounts of unlabeled data, then specialize" recipe that transformed language AI (the idea behind BERT [5]) was applied to brain signals. Paper 1 of this series trained a **foundation model** on the Temple University Hospital EEG Corpus (TUEG) — more than 60,000 real hospital EEG recordings [1] — by having it learn the general "grammar" of brain activity without being told what any pattern means. Think of it as a student who has listened to 60,000 hours of brain music and developed an intuition for how it normally flows. In Paper 1's synthetic proof, this pretrained encoder separated signal classes with near-perfect accuracy (AUROC 0.97–1.00) while a model trained from scratch on the same small labeled data scored near chance (0.47–0.58). If pre-seizure EEG contains faint "changes in the weather," a model with that deep intuition is our best shot at noticing them. Paper 2 tests exactly that.
+- **Detection**: notice a seizure *while it happens*. A hospital monitor that
+  does this can call a nurse. But the patient gets no time to prepare.
+- **Forecasting**: warn *minutes before*. Like "heavy rain in the next 30
+  minutes — take an umbrella": time to sit down, stop driving, alert someone.
 
-## 3. Why false alarms and latency decide everything
+Forecasting is far harder. During a seizure, the storm is obvious. *Before* it,
+the brain often looks almost normal; any warning signs are subtle and
+slow-building. The landmark Mormann review [14] — "the long and winding road"
+— showed many early forecasting claims collapsed under honest testing on long
+continuous recordings. The field learned skepticism; this paper's strict rules
+are the direct descendant of that lesson.
 
-A forecasting system is judged in a hospital or a patient's home, not on a leaderboard. Two numbers dominate:
+## 3. What counts as a correct warning? A clock-face example
 
-**False alarms.** Imagine a watch that warns you of a seizure 20 times a day when only one warning is real. Within a week you would turn it off — and then it helps nobody, including during the real seizure. Alarm fatigue is the single biggest reason seizure-warning devices fail in practice. So we do not just ask "how many seizures did it catch?" We ask: **at a level of sensitivity where real seizures are caught, how many false alarms per hour does the patient have to live with?**
+Suppose a system must warn about a seizure that begins at **19:47**. We fix
+two rules in advance:
 
-**Latency and the warning window.** A warning that arrives 2 seconds before the seizure is useless; the patient cannot even sit down. A warning "sometime today" is equally useless. Useful forecasting lives in between: the warning must come early enough to act (the **seizure-prediction horizon**, SPH) and the seizure must actually arrive within a bounded window after the warning (the **seizure-occurrence period**, SOP), or the warning counts as false. We evaluate warnings *as events* under these SPH/SOP rules, not as abstract scores on isolated snippets of EEG — snippet-level scoring looks impressive but ignores time, and the Mormann review [14] showed it misleads.
+- **SOP (seizure-occurrence period)** = 30 minutes: after a warning, the
+  seizure must begin within 30 minutes, or the warning is a false alarm.
+- **SPH (seizure-prediction horizon)** = 10 minutes: the 10 minutes right
+  before onset are a no-man's land — a warning then arrives too late to act
+  on and doesn't count as a successful forecast.
 
-## 4. The data
+Now grade three warnings:
 
-We plan to work with the **TUH EEG Seizure Corpus (TUSZ)** [11], a large collection of expert-annotated seizures on real hospital EEG (roughly 5,700 files, over 3,000 seizures), packaged into ready-to-use forecasting benchmarks in the MLSPred-Bench style (12 standardized task splits with fixed SPH/SOP definitions). Access to the underlying TUEG/TUSZ data requires the Temple University data-use agreement, so real-data experiments wait on that paperwork; everything in this repository is built so it can run the moment access is granted.
+```
+Warning at 19:15  -> seizure at 19:47 is 32 min later -> too early (outside SOP) -> FALSE ALARM
+Warning at 19:20  -> 27 min later -> inside SOP, before SPH -> CORRECT FORECAST
+Warning at 19:42  -> 5 min later -> inside SPH no-man's land -> TOO LATE, doesn't count
+```
 
-## 5. The two numbers that matter, as formulas
-
-**Sensitivity at a fixed false-alarm rate.**
-$$\text{Sensitivity} = \frac{\text{seizures with a warning in time}}{\text{all seizures}}$$
-*Plain sentence:* out of every 100 real seizures, what fraction did the system warn for — and we only compare models at the same number of false alarms per hour, because any model can catch everything by alarming constantly.
-(Background on the trade-off: [StatQuest — ROC and AUC](https://www.youtube.com/watch?v=4jRBRDbJemM).)
-
-**Latency.**
-$$\text{Latency} = t_{\text{seizure onset}} - t_{\text{warning}}$$
-*Plain sentence:* how many minutes of warning time the patient actually gets between the alarm and the seizure starting — the quantity that decides whether they can get to safety.
-
-## 6. Diagrams
-
-**The concept — what a warning buys you:**
+That is the entire SPH/SOP formalism: a warning window with a buffer in front
+of it. **Latency** is just the minutes between warning and onset (here, 27 for
+the good warning) — the time the patient actually gets to reach safety.
 
 ```mermaid
 timeline
-    title One patient's evening
+    title One patient's evening (SOP = 30 min, SPH = 10 min)
     19:00 : EEG streams normally : Model quiet
-    19:32 : Model issues warning (SPH reached)
-    19:35 : Patient sits down, texts caregiver
-    19:47 : Seizure begins (within SOP) : Patient already safe
+    19:20 : Warning issued : inside SOP, before SPH : correct forecast
+    19:25 : Patient sits down, texts caregiver
+    19:47 : Seizure begins : patient already safe
 ```
 
-**The planned pipeline:**
+## 4. Why false alarms decide everything
+
+Imagine a watch that warns 20 times a day when one warning is real. Within a
+week you turn it off — and then it helps nobody. So the headline number is
+never "how many seizures did it catch" alone. Any system can catch 100% by
+alarming constantly. A tiny example: two systems watch the same 10 hours
+containing 4 seizures.
+
+```
+System A: 3 of 4 seizures warned in time, 1 false alarm per hour
+System B: 4 of 4 seizures warned,        12 false alarms per hour
+```
+
+B "wins" on sensitivity (100% vs 75%) and is clinically useless. Honest
+reporting pairs every sensitivity with its **false-alarms-per-hour**, and
+compares systems only at equal false-alarm rates. Alarm fatigue, not accuracy,
+is the main reason seizure-warning devices fail in practice.
+
+## 5. Scoring with pairs: AUROC from six windows
+
+A model gives each 30-second EEG window a "pre-seizure risk" score:
+
+```
+score:  .05  .15  .35  .60  .75  .90
+truth:    C    C    P    C    P    P     (P = truly pre-seizure, C = calm)
+```
+
+Pick one P and one C at random; what are the odds the P scored higher?
+3 P's × 3 C's = 9 pairs; the P wins 8 of them (only the .35 P loses to the
+.60 C). So the model ranks correctly ~89% of the time. That single number is
+the **AUROC**: the probability a random positive outranks a random negative
+— 0.5 is coin-flip, 1.0 is perfect. It summarizes ranking at every threshold
+at once. Caveat: on continuous recordings, window-level AUROC can look great
+while event-level SPH/SOP performance is poor [14] — which is why Section 3's
+event rules, not AUROC, are this paper's primary scoreboard.
+
+## 6. How the encoder learned without teachers: fill in the blank
+
+Labels (expert-marked seizures) are rare; unlabeled EEG is abundant. Paper 1
+exploited this with a game you can play on our toy wiggle. Hide one number:
+
+```
+0, 3, 0, -3, ?, 3, 0, -3
+```
+
+You can guess the `?` is 0 — you noticed the pattern. **Hiding a piece and
+learning to fill it in forces understanding of the pattern's structure**, and
+the hidden piece is its own answer key: no teacher required. Scaled up, the
+encoder sees 2-second EEG windows with ~40% of channels hidden and must
+reconstruct them, across 60,000+ hospital recordings [1]. To succeed it must
+learn the grammar of brain activity — rhythms, spatial patterns, slow drifts.
+This is **self-supervised pretraining** (masked autoencoding), the same
+"learn first from huge unlabeled data, then specialize" recipe behind BERT [5].
+Paper 1's synthetic proof showed the payoff: with pretraining, near-perfect
+separation of subtle signal classes (AUROC 0.97–1.00); without it, the same
+architecture on small labeled data scored near chance (0.47–0.58). If
+pre-seizure EEG holds faint "changes in the weather," a model with that deep
+intuition is our best shot at noticing them. Paper 2 tests exactly that.
+
+## 7. The planned pipeline
 
 ```mermaid
 flowchart LR
-    A[Raw EEG, 20+ scalp sensors] --> B[Preprocessing & windowing<br/>inherited from Paper 1]
-    B --> C[Frozen Paper 1 foundation encoder<br/>pretrained on 60k+ TUEG recordings]
-    C --> D[Forecasting head<br/>temporal conv / attention]
-    D --> E{Event-based SPH/SOP scoring}
-    E --> F[Sensitivity at fixed false-alarms/hour]
-    E --> G[Warning-to-onset latency]
-    E --> H[Leave-patient-out robustness]
+    A["Raw EEG, 20+ scalp sensors"] --> B["Preprocessing & windowing<br/>inherited from Paper 1"]
+    B --> C["Frozen Paper 1 foundation encoder<br/>pretrained on 60k+ TUEG recordings"]
+    C --> D["Forecasting head<br/>temporal conv / attention"]
+    D --> E{"Event-based SPH/SOP scoring"}
+    E --> F["Sensitivity at fixed false-alarms/hour"]
+    E --> G["Warning-to-onset latency"]
+    E --> H["Leave-patient-out robustness"]
 ```
 
-**Where this paper sits in the series:**
+The **forecasting head** is a small new module that reads the encoder's
+summaries of recent minutes and outputs a warning score; the encoder itself
+stays frozen, so this paper cleanly measures what pretraining bought.
+**Leave-patient-out** testing means the patients we score on were never seen
+during training — brains differ enough that "works on familiar patients"
+proves little.
+
+## 8. The data
+
+We plan to work with the **TUH EEG Seizure Corpus (TUSZ)** [11]: roughly
+5,700 files, over 3,000 expert-annotated seizures on real hospital EEG,
+packaged into MLSPred-Bench-style forecasting benchmarks (12 standardized
+task splits with fixed SPH/SOP definitions). Access requires the Temple
+University data-use agreement, so real-data experiments wait on that
+paperwork; the repository is built to run the moment access is granted.
+
+## 9. Where this paper sits in the series
 
 ```mermaid
 flowchart TB
-    P1[eeg-foundation-benchmark<br/>Paper 1: pretrained encoder,<br/>synthetic proof AUROC 0.97-1.00] --> P2[eeg-seizure-forecasting<br/>Paper 2: THIS REPO]
-    P1 --> P3[eeg-clinical-risk-detection<br/>Paper 3: triage & risk, calibration]
-    P1 --> P4[eeg-fairness-generalizability-audit<br/>Paper 4: fairness & shift audit]
+    P1["eeg-foundation-benchmark<br/>Paper 1: pretrained encoder,<br/>synthetic proof AUROC 0.97-1.00"] --> P2["eeg-seizure-forecasting<br/>Paper 2: THIS REPO"]
+    P1 --> P3["eeg-clinical-risk-detection<br/>Paper 3: triage & risk, calibration"]
+    P1 --> P4["eeg-fairness-generalizability-audit<br/>Paper 4: fairness & shift audit"]
     P2 -.audit subject.-> P4
     P3 -.audit subject.-> P4
 ```
 
-## 7. Honest scope
+## 10. What success would look like — and what it would not
 
-Nothing here is a medical device, and no forecasting performance on real data exists yet in this repository — Paper 1's strong numbers come from a deliberately synthetic proof and a small real-data demo (eegmmidb), while the TUSZ forecasting experiments are blocked on the Temple University data-use agreement. This document explains the plan; `docs/METHODS.md` explains how we will keep it honest.
+Success is three-part: (1) catch a clinically meaningful fraction of seizures
+(say, sensitivity above 80%) at a false-alarm rate a person could live with
+(a few per day, not per hour); (2) warnings arrive minutes, not seconds,
+early; (3) both survive leave-patient-out testing.
+
+Even a perfect result would *not* mean a device is ready for patients — that
+requires prospective trials and regulatory review — nor that forecasting works
+for every epilepsy type, nor that this field's history should be forgotten:
+impressive early results often dissolved under rigorous testing [14], which is
+why these evaluation rules are strict by design. Skepticism is not the enemy
+of this research; it is the method.
+
+## 11. Honest scope, and a note for readers who live with epilepsy
+
+Nothing here is a medical device, and no real-data forecasting performance
+exists yet in this repository — Paper 1's strong numbers come from a synthetic
+proof and a small public-data demo (eegmmidb); TUSZ experiments are blocked on
+the data-use agreement. Reliable seizure forecasting does not yet exist as a
+proven clinical tool, and this repository will not change that by itself. It
+aims to answer a narrower question — whether self-supervised foundation models
+move forecasting closer to feasibility — with evaluation honest enough that
+the answer, whatever it is, can be trusted [14].
 
 ## References
 
-Citations [1], [5], [11], [14] are reused verbatim from `docs/INTRODUCTION.md` in this repository (Obeid & Picone 2016, TUEG; Devlin et al. 2019, BERT; Shah et al. 2018, TUSZ; Mormann et al. 2007, seizure prediction review). No new citations are introduced here.
-
-## 8. How the model actually "sees" a brain recording
-
-A raw EEG is dozens of wiggly lines sampled hundreds of times per second — far too much for a computer to reason about directly. Paper 1's encoder handles this the way modern AI handles images: it chops the recording into small **patches** (short snippets of a few sensor channels at a time), converts each patch into a compact numerical summary, and lets a **transformer** — the same family of architecture behind modern language models — learn how patches relate to each other across channels and across time.
-
-The clever part is how it learned without labels, because labels (expert markings of seizures) are rare and expensive while unlabeled EEG is abundant. During pretraining, the model plays a game: parts of the recording are hidden ("masked"), and the model must reconstruct what was hidden from the surrounding context. To succeed, it is forced to learn what normal brain activity looks like — its rhythms, its spatial patterns across the scalp, its slow drifts — across more than 60,000 hospital recordings. This is called **masked autoencoding (MAE-style) pretraining**, and it is why the encoder arrives at the forecasting task already fluent in the general grammar of brain signals. Paper 1's synthetic experiment showed the difference this makes: with pretraining, the encoder separated subtly different signal classes almost perfectly (AUROC 0.97–1.00); without it, the same architecture trained only on the small labeled data scored barely above a coin flip (0.47–0.58).
-
-## 9. What success would look like — and what it would not
-
-Success is not a single high score. A successful Paper 2 result has three parts: (1) the system catches a clinically meaningful fraction of seizures (say, sensitivity above 80%) at a false-alarm rate a person could actually live with (on the order of a few per day, not per hour); (2) warnings arrive with enough latency to act — minutes, not seconds; and (3) both properties survive leave-patient-out testing, meaning they hold for patients the model has never seen, not just familiar ones.
-
-Equally important is what even a perfect result would *not* mean. It would not mean the device is ready for patients — that requires prospective trials, regulatory review, and evidence that warnings change outcomes. It would not mean forecasting works for every epilepsy type; focal and generalized seizures may behave very differently. And it would not diminish the honest history of this field: the Mormann review [14] taught us that impressive early results often dissolve under rigorous testing, which is exactly why this paper's evaluation rules are strict by design. Skepticism is not the enemy of this research; it is the method.
-
-## 10. A note for readers who live with epilepsy
-
-If you or someone you love has epilepsy, the honest summary is this: reliable seizure forecasting does not exist yet as a proven clinical tool, and this repository will not change that by itself. What it aims to do is answer a narrower scientific question — whether the new generation of self-supervised foundation models moves forecasting closer to feasibility — with evaluation honest enough that the answer, whatever it is, can be trusted. Research that overpromises has burned this community before [14]; this series would rather be modest and right.
+Citations [1], [5], [11], [14] are reused verbatim from
+[INTRODUCTION.md](INTRODUCTION.md) in this repository (Obeid & Picone 2016,
+TUEG; Devlin et al. 2019, BERT; Shah et al. 2018, TUSZ; Mormann et al. 2007,
+seizure-prediction review).
