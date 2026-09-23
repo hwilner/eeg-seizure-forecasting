@@ -280,7 +280,8 @@ whole theory: every positive plays every negative, AUROC is the win rate.
 .15 C (2 wins); the .75 and .90 P's win all 3 each; total 8 of 9. *What it
 buys you:* a threshold-free grade from pure counting. *What it costs you:*
 when P's are rare, most C's are easy wins, and a gaudy win rate can
-coexist with useless precision — the exact trap Section 4 warns about.
+coexist with useless precision (of all times it alarmed, the fraction that
+were real) — the exact trap Section 4 warns about.
 
 **Road 2 — Information by counting: what the score tells you.** Ask how
 many yes/no questions about the window's label the score answers. A
@@ -291,7 +292,8 @@ After thresholding at 0.5, the "high" group holds 3 P and 1 C — within it
 the uncertainty is about (1/4)·2 = 0.81 questions, and weighted with the
 clean "low" group the remaining uncertainty drops below 0.92 — the score
 answered a fraction of a question. *What it buys you:* a currency in
-which ranking, calibration, and rarity can be compared on one scale.
+which ranking, calibration (when the model says 70%, it should be right
+about 70% of the time), and rarity can be compared on one scale.
 *What it costs you:* the arithmetic gets fussy, and bits are less
 intuitive at the bedside than "alarms per day."
 
@@ -329,7 +331,9 @@ the counts encode EEG's grammar. *What it buys you:* "the model learned
 rhythm grammar" is concrete — it learned which states follow which.
 *What it costs you:* one-step tables see no long-range drift, and drift
 over minutes is precisely the pre-seizure signal we care about; that is
-what the transformer adds over the raw table.
+what the transformer — a layer that lets each position in a sequence look
+at (attend to) other positions before summarizing — adds over the raw
+table.
 
 **Road 2 — Graph theory: reconstruction as neighborhood voting.** The
 scalp is a graph; masking hides a node and its neighbors vote on the
@@ -339,7 +343,8 @@ the naive average with learned vote weights. *What it buys you:* explains
 in one picture why masking *channels* (whole nodes) teaches cross-electrode
 structure while masking tiny patches lets the model cheat from within a
 channel. *What it costs you:* the fixed neighborhood is a stand-in;
-learned attention effectively re-draws the edges per window.
+learned attention — each position weighting how much to look at the other
+positions — effectively re-draws the edges per window.
 
 **Road 3 — Geometry: pretraining as map-making.** The encoder turns each
 window into a point, and pretraining arranges the map so that windows with
