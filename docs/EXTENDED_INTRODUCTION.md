@@ -19,6 +19,46 @@ on an SPH/SOP timeline — rendered in Mermaid at
 
 ---
 
+## Start here: the math toolkit from zero
+
+Every idea in this document is built from these pieces. Each is defined in
+plain words with a tiny example; the symbols are only shorthand.
+
+- **Variable** — a letter standing in for a number we haven't fixed. "The
+  warning came $t$ minutes early" — $t$ is the variable.
+- **Function** — a fixed rule turning an input into an output, written
+  $f(x)$. If $f(x) = 3 - x/2$, then $f(0) = 3$ and $f(3) = 1.5$.
+- **Iterated map** — applying the same function again and again, each
+  output becoming the next input: $x_{t+1} = f(x_t)$. Starting at 0 with
+  the rule above gives $0 \to 3 \to 1.5 \to 2.25 \to \dots$
+- **Fixed point** — a value the rule leaves unchanged: $f(x_*) = x_*$.
+  For $f(x) = 3 - x/2$, the fixed point is $x_* = 2$ because
+  $3 - 2/2 = 2$; the iteration above settles onto it.
+- **Probability as a fraction of cases** — count favorable cases, divide
+  by all cases. If row PRE goes to ICTAL in 3 of 10 recorded steps, the
+  probability is $3/10$.
+- **log2 (logarithm base 2)** — the number of yes/no questions needed to
+  find one option among $n$ equally likely ones: $\log_2(4) = 2$.
+- **Entropy** — the average number of yes/no questions needed to pin down
+  a random outcome, in bits. A certain outcome costs 0 bits; a uniform
+  pick among 4 states costs $\log_2(4) = 2$ bits.
+- **Sensitivity** — of all real events, the fraction we caught:
+  $\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$. 16 of 20 seizures warned:
+  sensitivity $= 0.8$.
+- **False-alarm rate** — how often we warn with no event, per unit time.
+  6 empty warnings over 100 hours is $0.06$ alarms/hour.
+- **AUROC** — the probability that a random positive case outranks a
+  random negative one; count winning pairs, divide by all pairs. 8 wins
+  of 9 pairs: AUROC $= 8/9 \approx 0.89$.
+- **Calibration** — predicted probabilities match reality: of the moments
+  the model says "70% risk," about 70% should end badly. If it says 70%
+  on 100 occasions and 68 turn out real, it is nearly calibrated.
+- **Weighted average / vote** — an average where inputs count unequally,
+  with weights summing to 1. Equal votes on 2 and 6 give 4; a 3:1 vote
+  gives 3.
+
+---
+
 ## 1. A signal is just a list of numbers
 
 Start tiny. Here is a complete brain-wave stand-in, eight numbers:
@@ -63,7 +103,13 @@ throws away amplitude; a giant spike and a gentle bump can both be "H".
 **Road 2 — Information theory by counting: predictability as questions
 remaining.** How many yes/no questions does it take to guess the next
 state? If 4 states are equally likely, log2(4) = 2 questions; if the next
-state is certain given the current one, 0 questions. *Worked example:* in
+state is certain given the current one, 0 questions. In symbols, for outcome
+probabilities $p_1, \dots, p_n$:
+
+$$H = -\sum_i p_i \log_2 p_i$$
+
+Check it on the uniform 4-state case: each $p_i = 1/4$ and $\log_2(1/4) = -2$, so $H = -4 \times (1/4) \times (-2) = 2$ bits — the counting answer.
+*Worked example:* in
 the deterministic cycle M→H→M→L→M…, once you see M you know H comes next:
 0 extra questions, entropy 0 bits. A calm channel that picks among 4
 states uniformly costs 2 bits per step. Seizure rhythms drop toward the
@@ -105,9 +151,14 @@ are the direct descendant of that lesson.
 
 **Road 1 — Discrete iterated maps: tomorrow as a rule applied to today.**
 Replace the idea of continuous dynamics with a table of repeated rule
-applications: next value = f(current value). Take f(x) = 3 − x/2, start at
+applications: next value = f(current value). In symbols, an iterated map is
+
+$$x_{t+1} = f(x_t)$$
+
+Take $f(x) = 3 - x/2$, start at
 x = 0: then 0 → 3 → 1.5 → 2.25 → 1.875 → 2.0625 → …, settling on 2 (a
-*fixed point*: f(2) = 2). A forecasting model is exactly this: a learned
+*fixed point*: f(2) = 2 — in symbols, $x_*$ with $f(x_*) = x_*$).
+A forecasting model is exactly this: a learned
 rule f mapping "recent EEG summary" to "next EEG summary," iterated to see
 where the trajectory heads. *Worked example:* with f(x) = x + 1, starting
 at 0, three steps give 0,1,2,3 — a system drifting away, never settling;
@@ -195,7 +246,11 @@ long recording, count: seizures with a timely warning (hits), seizures
 without one (misses), warnings with no seizure (false alarms), quiet hours
 left quiet. *Worked example:* 20 seizures, 16 warned in time, 4 missed;
 6 warnings total were false alarms over 100 hours → sensitivity 16/20 =
-80%, false-alarm rate 6/100 = 0.06/hour. *What it buys you:* the two
+80%, false-alarm rate 6/100 = 0.06/hour. In symbols:
+
+$$\text{sensitivity} = \frac{\text{hits}}{\text{hits} + \text{misses}} = \frac{16}{16 + 4} = 0.80, \qquad \text{false-alarm rate} = \frac{\text{false alarms}}{\text{hours}} = \frac{6}{100} = 0.06/\text{hour}$$
+
+*What it buys you:* the two
 numbers a patient actually lives with, each a plain ratio of counts.
 *What it costs you:* the table hides *when* — two systems with identical
 rows can differ wildly in latency, which is a separate axis.
@@ -267,7 +322,13 @@ Pick one P and one C at random; what are the odds the P scored higher?
 3 P's × 3 C's = 9 pairs; the P wins 8 of them (only the .35 P loses to the
 .60 C). So the model ranks correctly ~89% of the time. That single number is
 the **AUROC**: the probability a random positive outranks a random negative
-— 0.5 is coin-flip, 1.0 is perfect. It summarizes ranking at every threshold
+— 0.5 is coin-flip, 1.0 is perfect. In symbols, with $S_{+}$ a random
+pre-seizure score and $S_{-}$ a random calm one:
+
+$$\mathrm{AUROC} = P\left(S_{+} > S_{-}\right)$$
+
+and our 8 winning pairs out of 9 are the counted estimate $8/9 \approx 0.89$.
+It summarizes ranking at every threshold
 at once. Caveat: on continuous recordings, window-level AUROC can look great
 while event-level SPH/SOP performance is poor [14] — which is why Section 3's
 event rules, not AUROC, are this paper's primary scoreboard.
@@ -292,8 +353,9 @@ After thresholding at 0.5, the "high" group holds 3 P and 1 C — within it
 the uncertainty is about (1/4)·2 = 0.81 questions, and weighted with the
 clean "low" group the remaining uncertainty drops below 0.92 — the score
 answered a fraction of a question. *What it buys you:* a currency in
-which ranking, calibration (when the model says 70%, it should be right
-about 70% of the time), and rarity can be compared on one scale.
+which ranking, calibration — when the model says 70%, it should be right
+about 70% of the time; in symbols, $P(\text{event} \mid \hat{p} = 0.7) = 0.7$ —
+and rarity can be compared on one scale.
 *What it costs you:* the arithmetic gets fussy, and bits are less
 intuitive at the bedside than "alarms per day."
 
@@ -444,6 +506,15 @@ proven clinical tool, and this repository will not change that by itself. It
 aims to answer a narrower question — whether self-supervised foundation models
 move forecasting closer to feasibility — with evaluation honest enough that
 the answer, whatever it is, can be trusted [14].
+
+## Learn more (verified links)
+
+- [Electroencephalography (Wikipedia)](https://en.wikipedia.org/wiki/Electroencephalography) — what EEG records, how electrodes are placed, and why seizures are visible in it.
+- [Entropy (information theory) (Wikipedia)](https://en.wikipedia.org/wiki/Entropy_(information_theory)) — the "questions remaining" measure of predictability, with worked coin-flip arithmetic.
+- [Receiver operating characteristic (Wikipedia)](https://en.wikipedia.org/wiki/Receiver_operating_characteristic) — ROC curves and the proof that AUROC equals the pairwise win probability used in Section 5.
+- [Calibration (statistics) (Wikipedia)](https://en.wikipedia.org/wiki/Calibration_(statistics)) — why "70% risk" warnings should come true 70% of the time, and how calibration is measured.
+- [Self-supervised learning (Wikipedia)](https://en.wikipedia.org/wiki/Self-supervised_learning) — the fill-in-the-blank training recipe behind the encoder this paper reuses.
+- [3Blue1Brown: Neural Networks](https://www.3blue1brown.com/topics/neural-networks) — gentle animated lessons on how networks and training work, no prerequisites.
 
 ## Choosing your road
 
