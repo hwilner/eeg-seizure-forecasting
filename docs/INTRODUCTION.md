@@ -2,7 +2,9 @@
 
 **Series note:** This is **Paper 2 of 4** in the clinical EEG foundation-model series. **It builds directly on Paper 1** (`eeg-foundation-benchmark`): the pretrained encoder and preprocessing pipeline are frozen inputs; this paper adds forecasting heads and the SPH/SOP evaluation protocol. Papers 3–4 reuse Paper 1's encoder, not this paper's heads.
 
-**Concept figure:** the forecasting pipeline — continuous clinical EEG (TUSZ) → Paper 1 preprocessing → frozen TUEG-pretrained foundation encoder → forecasting head → warnings scored on an SPH/SOP timeline, with event-based evaluation (sensitivity at fixed false-alarms/hour, warning-to-onset latency, leave-patient-out splits). See [figures/concept_figure.md](figures/concept_figure.md) for a faithful Mermaid rendering (the FigForge/NeurIPS-style PNG could not be committed with the current text-only tooling).
+![Concept figure: a frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows](figures/01-concept-schematic.png)
+
+*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable Mermaid source: [figures/concept_figure.md](figures/concept_figure.md).)*
 
 ## Background
 

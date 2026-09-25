@@ -1,10 +1,6 @@
 # Concept Figure — Paper 2: Seizure Forecasting with Foundation Encoders
 
-*(Binary figure placeholder: the generated 1536x1024 PNG concept figure could not be
-committed because the available GitHub tooling only supports text content. This file
-provides a faithful Mermaid rendering of the same pipeline. FigForge/NeurIPS-style
-layout: continuous TUSZ EEG -> Paper 1 preprocessing -> frozen foundation encoder ->
-forecasting head -> SPH/SOP warning timeline -> event-based evaluation.)*
+> **Note.** The rendered concept figure is [`01-concept-schematic.png`](01-concept-schematic.png) in this folder — a generated scientific illustration. This file keeps the Mermaid source of the same diagram so it remains editable and re-renderable.
 
 ```mermaid
 flowchart LR

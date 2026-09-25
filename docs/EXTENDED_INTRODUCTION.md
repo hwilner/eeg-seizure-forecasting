@@ -12,12 +12,15 @@ information theory, geometry, discrete iterated maps, frequency-count
 probability — none requiring calculus. Choose whichever matches how you
 think; they converge on the same idea.
 
-**Concept figure:** the forecasting pipeline — continuous EEG → Paper 1
-preprocessing → frozen foundation encoder → forecasting head → warnings scored
-on an SPH/SOP timeline — rendered in Mermaid at
-[figures/concept_figure.md](figures/concept_figure.md).
+![Concept figure: a frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows](figures/01-concept-schematic.png)
+
+*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable Mermaid source: [figures/concept_figure.md](figures/concept_figure.md).)*
 
 ---
+
+![Data collection and measurement workflow: long-term scalp EEG recordings are annotated with seizure onset times, creating labeled pre-seizure and inter-seizure segments](figures/02-data-collection.png)
+
+*Data workflow: Long-term scalp EEG recordings are annotated with seizure onset times, creating labeled pre-seizure and inter-seizure segments.*
 
 ## Start here: the math toolkit from zero
 
