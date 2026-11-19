@@ -4,8 +4,8 @@
 
 ## Done
 
-- Repository scaffolding: `src/` (forecasting heads, SPH/SOP evaluation utilities), `tests/` (synthetic signal tests), `docs/` (this file, `INTRODUCTION.md`, `EXTENDED_INTRODUCTION.md`).
-- Open issue backlog defining the intended work: [#4 Implement forecasting heads and SPH/SOP evaluation](https://github.com/hwilner/eeg-seizure-forecasting/issues/4), [#3 Leave-patient-out generalization analysis](https://github.com/hwilner/eeg-seizure-forecasting/issues/3), [#2 Run MLSPred-Bench forecasting evaluation](https://github.com/hwilner/eeg-seizure-forecasting/issues/2), [#1 Assemble results package and manuscript outline](https://github.com/hwilner/eeg-seizure-forecasting/issues/1).
+- Repository scaffolding: `docs/` (this file, `INTRODUCTION.md`, `EXTENDED_INTRODUCTION.md`, `RESULTS.md` — a pre-registered results skeleton with captioned shell tables). **No code is committed yet:** `src/` (forecasting heads, SPH/SOP evaluation utilities) and `tests/` (synthetic signal tests) are planned deliverables of issues [#5](https://github.com/hwilner/eeg-seizure-forecasting/issues/5) and [#6](https://github.com/hwilner/eeg-seizure-forecasting/issues/6).
+- Open issue backlog defining the intended work: [#4 Implement forecasting heads and SPH/SOP evaluation](https://github.com/hwilner/eeg-seizure-forecasting/issues/4), [#3 Leave-patient-out generalization analysis](https://github.com/hwilner/eeg-seizure-forecasting/issues/3), [#2 Run MLSPred-Bench forecasting evaluation](https://github.com/hwilner/eeg-seizure-forecasting/issues/2), [#1 Assemble results package and manuscript outline](https://github.com/hwilner/eeg-seizure-forecasting/issues/1) — umbrellas with atomic [XS]/[S] children #5–#14 and explicit Blocked-by chains.
 - Inherited from Paper 1 (`eeg-foundation-benchmark`): the channel×time patch transformer encoder with MAE-style pretraining, the preprocessing/windowing pipeline, the linear-probe vs. fine-tune evaluation pattern, TUEG staging scripts, the subject-disjoint split harness, and the synthetic phase-coupling test (pretrained AUROC 0.97–1.00 vs. from-scratch 0.47–0.58), plus the small real eegmmidb demo.
 
 ## Intended
@@ -94,5 +94,5 @@ Every result table includes, under the identical harness and identical SPH/SOP s
 
 - **Config-first experiments.** Every run is described by a versioned config (encoder checkpoint, head type, SPH/SOP values, imbalance strategy, threshold-selection rule). No result enters the manuscript unless it regenerates from a committed config.
 - **Test-set discipline.** The test pass runs once per model family, after all decisions on this page are frozen. If a bug forces a re-run, the re-run is logged with its reason in the results package.
-- **Where new code goes.** Forecasting heads in `src/`; every head ships with a synthetic-signal test in `tests/` proving it can learn a planted pre-event pattern before it is allowed near real data — the same philosophy as Paper 1's phase-coupling proof.
+- **Where new code goes.** Forecasting heads in `src/`; every head ships with a synthetic-signal test in `tests/` proving it can learn a planted pre-event pattern before it is allowed near real data — the same philosophy as Paper 1's phase-coupling proof. All code carries Google-style docstrings; the docstring check is part of the acceptance review for issues #5/#6.
 - **Issue etiquette.** Decisions on this page that get resolved (e.g., decision 1 or 2) are recorded by editing this file in the same commit as the implementing code, and linked from the closing issue comment.
