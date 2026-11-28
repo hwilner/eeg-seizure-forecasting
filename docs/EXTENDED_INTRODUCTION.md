@@ -1,9 +1,9 @@
-# Extended Introduction — Paper 2: Seizure Forecasting, From Tiny Examples Up
+# Extended Introduction — Seizure Forecasting, From Tiny Examples Up
 
 **Audience:** readers with no medical or machine-learning background.
 Every technical term is first built on a tiny concrete example, then named.
-**Builds on:** Paper 1 (`eeg-foundation-benchmark`); this repo reuses Paper 1's
-pretrained encoder and adds forecasting on top. Citations refer to
+**Builds on:** the companion benchmark (`eeg-foundation-benchmark`); this repo
+reuses its pretrained encoder and adds forecasting on top. Citations refer to
 [INTRODUCTION.md](INTRODUCTION.md) in this repository.
 
 **New in this version:** each core concept now comes with **several
@@ -372,8 +372,8 @@ intuitive at the bedside than "alarms per day."
 
 ## 6. How the encoder learned without teachers: fill in the blank
 
-Labels (expert-marked seizures) are rare; unlabeled EEG is abundant. Paper 1
-exploited this with a game you can play on our toy wiggle. Hide one number:
+Labels (expert-marked seizures) are rare; unlabeled EEG is abundant. The
+companion benchmark exploited this with a game you can play on our toy wiggle. Hide one number:
 
 ```
 0, 3, 0, -3, ?, 3, 0, -3
@@ -387,11 +387,11 @@ reconstruct them, across 60,000+ hospital recordings [1]. To succeed it must
 learn the grammar of brain activity — rhythms, spatial patterns, slow drifts.
 This is **self-supervised pretraining** (masked autoencoding), the same
 "learn first from huge unlabeled data, then specialize" recipe behind BERT [5].
-Paper 1's synthetic proof showed the payoff: with pretraining, near-perfect
-separation of subtle signal classes (AUROC 0.97–1.00); without it, the same
-architecture on small labeled data scored near chance (0.47–0.58). If
+The companion benchmark's synthetic proof showed the payoff: with pretraining,
+near-perfect separation of subtle signal classes (AUROC 0.97–1.00); without it,
+the same architecture on small labeled data scored near chance (0.47–0.58). If
 pre-seizure EEG holds faint "changes in the weather," a model with that deep
-intuition is our best shot at noticing them. Paper 2 tests exactly that.
+intuition is our best shot at noticing them. This repository tests exactly that.
 
 ### The many roads to learning without labels
 
@@ -435,8 +435,8 @@ map quality is necessary, not sufficient.
 
 ```mermaid
 flowchart LR
-    A["Raw EEG, 20+ scalp sensors"] --> B["Preprocessing & windowing<br/>inherited from Paper 1"]
-    B --> C["Frozen Paper 1 foundation encoder<br/>pretrained on 60k+ TUEG recordings"]
+    A["Raw EEG, 20+ scalp sensors"] --> B["Preprocessing & windowing<br/>inherited from the companion benchmark"]
+    B --> C["Frozen companion foundation encoder<br/>pretrained on 60k+ TUEG recordings"]
     C --> D["Forecasting head<br/>temporal conv / attention"]
     D --> E{"Event-based SPH/SOP scoring"}
     E --> F["Sensitivity at fixed false-alarms/hour"]
@@ -482,18 +482,7 @@ task splits with fixed SPH/SOP definitions). Access requires the Temple
 University data-use agreement, so real-data experiments wait on that
 paperwork; the repository is built to run the moment access is granted.
 
-## 9. Where this paper sits in the series
-
-```mermaid
-flowchart TB
-    P1["eeg-foundation-benchmark<br/>Paper 1: pretrained encoder,<br/>synthetic proof AUROC 0.97-1.00"] --> P2["eeg-seizure-forecasting<br/>Paper 2: THIS REPO"]
-    P1 --> P3["eeg-clinical-risk-detection<br/>Paper 3: triage & risk, calibration"]
-    P1 --> P4["eeg-fairness-generalizability-audit<br/>Paper 4: fairness & shift audit"]
-    P2 -.audit subject.-> P4
-    P3 -.audit subject.-> P4
-```
-
-## 10. What success would look like — and what it would not
+## 9. What success would look like — and what it would not
 
 Success is three-part: (1) catch a clinically meaningful fraction of seizures
 (say, sensitivity above 80%) at a false-alarm rate a person could live with
@@ -507,11 +496,11 @@ impressive early results often dissolved under rigorous testing [14], which is
 why these evaluation rules are strict by design. Skepticism is not the enemy
 of this research; it is the method.
 
-## 11. Honest scope, and a note for readers who live with epilepsy
+## 10. Honest scope, and a note for readers who live with epilepsy
 
 Nothing here is a medical device, and no real-data forecasting performance
-exists yet in this repository — Paper 1's strong numbers come from a synthetic
-proof and a small public-data demo (eegmmidb); TUSZ experiments are blocked on
+exists yet in this repository — the companion benchmark's strong numbers come
+from a synthetic proof and a small public-data demo (eegmmidb); TUSZ experiments are blocked on
 the data-use agreement. Reliable seizure forecasting does not yet exist as a
 proven clinical tool, and this repository will not change that by itself. It
 aims to answer a narrower question — whether self-supervised foundation models

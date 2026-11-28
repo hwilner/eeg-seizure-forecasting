@@ -1,6 +1,4 @@
-# Introduction — Paper 2: Seizure Forecasting with Foundation Encoders
-
-**Series note:** This is **Paper 2 of 4** in the clinical EEG foundation-model series. **It builds directly on Paper 1** (`eeg-foundation-benchmark`): the pretrained encoder and preprocessing pipeline are frozen inputs; this paper adds forecasting heads and the SPH/SOP evaluation protocol. Papers 3–4 reuse Paper 1's encoder, not this paper's heads.
+# Introduction — Seizure Forecasting with Foundation Encoders
 
 ![Concept figure: a frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows](figures/01-concept-schematic.png)
 
@@ -12,7 +10,7 @@ Clinical EEG is the primary instrument for diagnosing and monitoring epilepsy, y
 
 Two developments make it timely to revisit forecasting. First, self-supervised foundation models now extract general-purpose EEG representations from large unlabeled corpora. The pretraining paradigm that transformed language modeling [5] has been adapted to EEG through contrastive learning (BENDr [9]), unified biosignal tokenization (BIOT [6]), vector-quantized masked modeling (LaBraM [8]), and masked spatio-temporal reconstruction (EEGPT [7], CBraMod [10]). These encoders learn regularities of ongoing brain dynamics from TUEG-scale data without labels — precisely the kind of slowly evolving, pre-ictal structure that supervised detectors, trained to recognize ictal patterns, may miss. Second, MLSPred-Bench-style benchmarking has standardized TUSZ-derived forecasting tasks into ML-ready segments with fixed SPH/SOP definitions, making honest, comparable evaluation possible for the first time. Together, these advances align with the field's broader shift toward statistically rigorous, ambulatory, and crowd-sourced forecasting evaluations [12].
 
-This paper therefore asks whether a foundation encoder pretrained self-supervised on TUEG (Paper 1) improves seizure detection and forecasting on TUSZ relative to strong task-specific baselines, with explicit attention to the two failure modes that determine clinical usability: detection latency and false-alarm rate. Deep learning for EEG decoding is well established [2–4], but most models are trained from scratch per task and per patient; whether large-scale pretraining transfers to the pre-ictal regime remains an open question.
+This paper therefore asks whether a foundation encoder pretrained self-supervised on TUEG (companion benchmark `eeg-foundation-benchmark`) improves seizure detection and forecasting on TUSZ relative to strong task-specific baselines, with explicit attention to the two failure modes that determine clinical usability: detection latency and false-alarm rate. Deep learning for EEG decoding is well established [2–4], but most models are trained from scratch per task and per patient; whether large-scale pretraining transfers to the pre-ictal regime remains an open question.
 
 ## Prior work and gap
 
@@ -29,20 +27,20 @@ Schirrmeister et al. established convolutional decoding of raw EEG [2]; EEGNet p
 
 | Resource | Content | Scale | Access |
 |---|---|---|---|
-| Paper 1 encoder + pipeline | Frozen TUEG-pretrained representations | internal | This series |
+| Companion encoder + pipeline (`eeg-foundation-benchmark`) | Frozen TUEG-pretrained representations | internal | Companion repository |
 | TUSZ [11] | Expert-annotated seizures on continuous clinical EEG | ~5,700 files, >3,000 seizures | Free academic license |
 | MLSPred-Bench-style TUSZ forecasting segments | Fixed SPH/SOP task definitions and splits | 12 benchmarks | Derived from TUSZ under license |
-| TUEG [1] | Unlabeled pretraining corpus (via Paper 1) | ~60,000+ recordings | Free academic license |
+| TUEG [1] | Unlabeled pretraining corpus (via the companion benchmark) | ~60,000+ recordings | Free academic license |
 
 ## Methods
 
-Forecasting heads (temporal convolution and attention-based) are attached to the frozen Paper 1 encoder; full fine-tuning is compared as an upper bound. Preictal labels are constructed with pre-specified SPH (minutes before onset excluded as transition) and SOP (the warning window). Evaluation is event-based, not window-based: a warning counts as correct only if a seizure begins within the SOP, and false alarms are counted per hour on seizure-free continuous recordings [14]. Latency is measured from warning to electrographic onset. All splits are leave-patient-out, subject-disjoint, with patient-level leakage checks inherited from Paper 1's harness. Baselines include EEGNet-style convolutional detectors [13], TUSZ reference pipelines [11], and published foundation encoders (BIOT, EEGPT, LaBraM) evaluated under the identical protocol [6–8]. Sensitivity at fixed false-alarm rates, AUROC, and calibration of predicted risk are reported with bootstrap confidence intervals.
+Forecasting heads (temporal convolution and attention-based) are attached to the frozen companion encoder; full fine-tuning is compared as an upper bound. Preictal labels are constructed with pre-specified SPH (minutes before onset excluded as transition) and SOP (the warning window). Evaluation is event-based, not window-based: a warning counts as correct only if a seizure begins within the SOP, and false alarms are counted per hour on seizure-free continuous recordings [14]. Latency is measured from warning to electrographic onset. All splits are leave-patient-out, subject-disjoint, with patient-level leakage checks inherited from the companion benchmark's harness. Baselines include EEGNet-style convolutional detectors [13], TUSZ reference pipelines [11], and published foundation encoders (BIOT, EEGPT, LaBraM) evaluated under the identical protocol [6–8]. Sensitivity at fixed false-alarm rates, AUROC, and calibration of predicted risk are reported with bootstrap confidence intervals.
 
 ## Expected contributions
 
 - The first foundation-model seizure *forecasting* study on TUSZ with event-based SPH/SOP metrics, latency analysis, and false-alarm-rate operating curves under leave-patient-out evaluation.
 - A direct measurement of how much self-supervised TUEG pretraining buys over from-scratch training in the pre-ictal regime.
-- Benchmark-comparable results that plug into the MLSPred-Bench-style harness established in Paper 1, enabling future models to be compared without re-running this study.
+- Benchmark-comparable results that plug into the MLSPred-Bench-style harness established in the companion benchmark, enabling future models to be compared without re-running this study.
 
 ## Scope and boundary
 

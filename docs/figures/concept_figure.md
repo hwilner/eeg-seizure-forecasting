@@ -1,11 +1,11 @@
-# Concept Figure — Paper 2: Seizure Forecasting with Foundation Encoders
+# Concept Figure — Seizure Forecasting with Foundation Encoders
 
 > **Note.** The rendered concept figure is [`01-concept-schematic.png`](01-concept-schematic.png) in this folder — a generated scientific illustration. This file keeps the Mermaid source of the same diagram so it remains editable and re-renderable.
 
 ```mermaid
 flowchart LR
-    A["Continuous clinical EEG<br/>(TUSZ, >3,000 seizures)"] --> B["Preprocessing & windowing<br/>inherited from Paper 1"]
-    B --> C["Frozen foundation encoder<br/>pretrained on 60k+ TUEG<br/>recordings (Paper 1)"]
+    A["Continuous clinical EEG<br/>(TUSZ, >3,000 seizures)"] --> B["Preprocessing & windowing<br/>inherited from the companion benchmark"]
+    B --> C["Frozen foundation encoder<br/>pretrained on 60k+ TUEG<br/>recordings (companion benchmark)"]
     C --> D["Forecasting head<br/>temporal convolution / attention"]
     D --> E{"Event-based scoring"}
     subgraph TL["Warning timeline"]

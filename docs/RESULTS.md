@@ -1,10 +1,10 @@
-# Results — Paper 2: Seizure Forecasting
+# Results — Seizure Forecasting
 
 **Status: planning stage.** No empirical results exist yet in this repository. This file fixes the results structure *before* any data are touched: every table below is a pre-registered shell with its caption, columns, and the issue that authorizes filling it. Per the hygiene rules in `docs/METHODS.md`, every completed table will carry a data-provenance note (synthetic / eegmmidb / TUSZ-under-DUA), all uncertainty will be computed at the subject level, and false alarms will be reported per hour on continuous seizure-free recordings — never per window.
 
 ## Table 1. Repository status at a glance (completed)
 
-*Table 1: Implementation and data-access status of each planned component as of 2026-11-19. "Blocked" refers to the Temple University DUA for TUEG/TUSZ and/or the Paper 1 encoder artifact.*
+*Table 1: Implementation and data-access status of each planned component as of 2026-11-19. "Blocked" refers to the Temple University DUA for TUEG/TUSZ and/or the companion encoder artifact.*
 
 | Component | Artifact | Status | Tracking issue |
 |---|---|---|---|
@@ -33,24 +33,24 @@
 
 | Model | Sens @ 0.06 FA/h | Sens @ 0.1 FA/h | Sens @ 0.25 FA/h | 95% CI (subject bootstrap) |
 |---|---|---|---|---|
-| Frozen Paper 1 encoder + head | — | — | — | — |
-| Fine-tuned Paper 1 encoder (upper bound) | — | — | — | — |
+| Frozen companion encoder + head | — | — | — | — |
+| Fine-tuned companion encoder (upper bound) | — | — | — | — |
 
 ### Table 4. Comparison vs detection and physics-informed baselines (shell — authorized by issue #8)
 
-*Table 4: Forecasting models vs comparators under the identical harness and identical SPH/SOP scoring: (1) EEGNet-style from-scratch baseline; (2) Paper 1 window-level detector with pre-onset margin (quantifies very-early detection); (3) published foundation encoders (BIOT, EEGPT, LaBraM) fine-tuned under this protocol; (4) frozen Paper 1 encoder, head-only. Losses are reported as honestly as gains. Data provenance: TUSZ-under-DUA.*
+*Table 4: Forecasting models vs comparators under the identical harness and identical SPH/SOP scoring: (1) EEGNet-style from-scratch baseline; (2) companion window-level detector with pre-onset margin (quantifies very-early detection); (3) published foundation encoders (BIOT, EEGPT, LaBraM) fine-tuned under this protocol; (4) frozen companion encoder, head-only. Losses are reported as honestly as gains. Data provenance: TUSZ-under-DUA.*
 
 | Model | Adaptation | Sens @ fixed FA/h | FA/h @ fixed sens | DeLong/bootstrap p vs (4) |
 |---|---|---|---|---|
 | EEGNet-style (from scratch) | full training | — | — | — |
-| Paper 1 detector + pre-onset margin | none | — | — | — |
+| Companion detector + pre-onset margin | none | — | — | — |
 | BIOT / EEGPT / LaBraM | fine-tuned | — | — | — |
-| Paper 1 encoder | frozen, head-only | — | — | reference |
-| Paper 1 encoder | fine-tuned | — | — | — |
+| Companion encoder | frozen, head-only | — | — | reference |
+| Companion encoder | fine-tuned | — | — | — |
 
 ### Table 5. Leave-patient-out per-patient performance distribution (shell — authorized by issue #7)
 
-*Table 5: Per-patient forecasting performance under leave-patient-out evaluation — the full distribution, not means alone. Patient-level metadata fields (montage, seizure count, recording duration) are pre-registered so Paper 4 (`eeg-fairness-generalizability-audit`) can audit subgroups. Data provenance: TUSZ-under-DUA.*
+*Table 5: Per-patient forecasting performance under leave-patient-out evaluation — the full distribution, not means alone. Patient-level metadata fields (montage, seizure count, recording duration) are pre-registered so later work (`eeg-fairness-generalizability-audit`) can audit subgroups. Data provenance: TUSZ-under-DUA.*
 
 | Held-out patient | Seizures (n) | Recording hours | Sensitivity | FA/hour | Notes |
 |---|---|---|---|---|---|
@@ -70,8 +70,8 @@
 
 | Model | Median latency (min) | IQR (min) | n warnings | Annotation-tolerance sensitivity |
 |---|---|---|---|---|
-| Frozen Paper 1 encoder + head | — | — | — | — |
-| Fine-tuned Paper 1 encoder | — | — | — | — |
+| Frozen companion encoder + head | — | — | — | — |
+| Fine-tuned companion encoder | — | — | — | — |
 
 ## Figures
 
@@ -90,8 +90,8 @@
 | Branch | Commit | Command | Result | Date | Notes |
 |---|---|---|---|---|---|
 | main | ba4c3e8 | — | N/A — no code committed | 2026-11-19 | Docs-only restructure (README + this file); `pytest` becomes meaningful with issues #5/#6 |
-| main | — | MLSPred-Bench runs | DEFERRED (needs environment/data — TUEG/TUSZ DUA + Paper 1 encoder) | — | Issues #2/#10; blocked chain #4→#2→#3→#1 |
+| main | — | MLSPred-Bench runs | DEFERRED (needs environment/data — TUEG/TUSZ DUA + companion encoder) | — | Issues #2/#10; blocked chain #4→#2→#3→#1 |
 
 ## Negative and boundary results policy
 
-A finding that TUEG pretraining does *not* improve forecasting under event-based metrics is a publishable, useful answer (the Mormann review's lesson). The harness is built so a null result is as well-measured as a positive one; nulls will be reported in these tables with the same CIs and provenance notes as positive results. Paper 1's strong synthetic phase-coupling numbers (pretrained AUROC 0.97–1.00 vs from-scratch 0.47–0.58) demonstrate the machinery works; they are not evidence that real seizure forecasting works, and no table here inherits them.
+A finding that TUEG pretraining does *not* improve forecasting under event-based metrics is a publishable, useful answer (the Mormann review's lesson). The harness is built so a null result is as well-measured as a positive one; nulls will be reported in these tables with the same CIs and provenance notes as positive results. The companion benchmark's strong synthetic phase-coupling numbers (pretrained AUROC 0.97–1.00 vs from-scratch 0.47–0.58) demonstrate the machinery works; they are not evidence that real seizure forecasting works, and no table here inherits them.

@@ -1,10 +1,10 @@
-# EEG Seizure Forecasting (Paper 2)
+# EEG Seizure Forecasting
 
-This independent research repository plans and tracks seizure prediction/forecasting using the Paper 1 foundation encoder on the MLSPred-Bench benchmarks derived from TUSZ. It will provide forecasting utilities for transparent review and extension.
+This independent research repository plans and tracks seizure prediction/forecasting using the frozen foundation encoder from the companion benchmark (`eeg-foundation-benchmark`) on the MLSPred-Bench benchmarks derived from TUSZ. It will provide forecasting utilities for transparent review and extension.
 
 ## Introduction
 
-Clinical EEG interpretation is manual, expertise-limited, and slow. *Seizure forecasting* — warning minutes before onset within a defined seizure-prediction horizon (SPH) and seizure-occurrence period (SOP) — is clinically more consequential than detection, but early claims failed under statistically rigorous evaluation on continuous recordings (Mormann et al. 2007). This paper asks whether a foundation encoder pretrained self-supervised on TUEG (Paper 1, `eeg-foundation-benchmark`) improves seizure forecasting on TUSZ over window-level detectors and from-scratch baselines, under event-based SPH/SOP metrics, leave-patient-out evaluation, and false-alarm-rate reporting. Full background, research questions, data table, and references: [docs/INTRODUCTION.md](docs/INTRODUCTION.md).
+Clinical EEG interpretation is manual, expertise-limited, and slow. *Seizure forecasting* — warning minutes before onset within a defined seizure-prediction horizon (SPH) and seizure-occurrence period (SOP) — is clinically more consequential than detection, but early claims failed under statistically rigorous evaluation on continuous recordings (Mormann et al. 2007). This paper asks whether a foundation encoder pretrained self-supervised on TUEG (companion benchmark `eeg-foundation-benchmark`) improves seizure forecasting on TUSZ over window-level detectors and from-scratch baselines, under event-based SPH/SOP metrics, leave-patient-out evaluation, and false-alarm-rate reporting. Full background, research questions, data table, and references: [docs/INTRODUCTION.md](docs/INTRODUCTION.md).
 
 ## Extended introduction
 
@@ -16,13 +16,13 @@ The extended introduction develops the prior-work gap (window-level AUROC inflat
 
 ## Materials and methods
 
-Forecasting heads (temporal convolution; attention-based comparator) attach to the frozen Paper 1 encoder; full fine-tuning is reported as an upper bound. Evaluation is event-based, not window-based: a warning counts as correct only if a seizure begins within its SOP, false alarms are counted per hour on seizure-free continuous recordings, and latency is reported as a median/IQR distribution. All splits are subject-disjoint with leakage checks inherited from Paper 1; uncertainty is computed at the subject level (bootstrap-by-subject default; DeLong where appropriate; permutation for small n). Full protocol, the two open pre-registered decisions, the parametric/non-parametric decision guide, and the non-negotiable hygiene rules: [docs/METHODS.md](docs/METHODS.md).
+Forecasting heads (temporal convolution; attention-based comparator) attach to the frozen companion encoder; full fine-tuning is reported as an upper bound. Evaluation is event-based, not window-based: a warning counts as correct only if a seizure begins within its SOP, false alarms are counted per hour on seizure-free continuous recordings, and latency is reported as a median/IQR distribution. All splits are subject-disjoint with leakage checks inherited from the companion benchmark; uncertainty is computed at the subject level (bootstrap-by-subject default; DeLong where appropriate; permutation for small n). Full protocol, the two open pre-registered decisions, the parametric/non-parametric decision guide, and the non-negotiable hygiene rules: [docs/METHODS.md](docs/METHODS.md).
 
 The work is planned as 14 atomic, dependency-annotated issues (umbrellas #1–#4 with [XS]/[S] children):
 
 | Issue | Task | Depends on |
 |---|---|---|
-| #5 [S] | Forecasting heads on frozen encoder interface | Paper 1 encoder (external; synthetic signals first) |
+| #5 [S] | Forecasting heads on frozen encoder interface | Companion encoder (external; synthetic signals first) |
 | #6 [S] | SPH/SOP event-based metrics + synthetic tests | #5 |
 | #4 [M] | Umbrella: heads + evaluation | #5, #6 |
 | #11 [XS] | Pre-register SPH/SOP grid in `configs/` | #4 |
@@ -39,11 +39,7 @@ The work is planned as 14 atomic, dependency-annotated issues (umbrellas #1–#4
 
 ## Results
 
-Paper-style results live in [docs/RESULTS.md](docs/RESULTS.md): a completed status table plus pre-registered captioned shell tables (event-based SPH/SOP performance across the 12 splits, sensitivity at fixed false-alarms/hour, baseline comparisons, leave-patient-out distribution, failure-factor hypothesis tests, latency distribution), each linked to the issue that authorizes filling it. **Current status: planning stage — no empirical results yet.** All real-data work is blocked on the Temple University DUA for TUEG/TUSZ and on the Paper 1 encoder artifact; per hygiene rule 4, every future table carries a data-provenance note (synthetic / eegmmidb / TUSZ-under-DUA).
-
-## Series position
-
-This is **Paper 2** of the clinical EEG foundation-model series (4 papers). **It builds on Paper 1** (`eeg-foundation-benchmark`), whose pretrained encoder and preprocessing pipeline are its inputs.
+Paper-style results live in [docs/RESULTS.md](docs/RESULTS.md): a completed status table plus pre-registered captioned shell tables (event-based SPH/SOP performance across the 12 splits, sensitivity at fixed false-alarms/hour, baseline comparisons, leave-patient-out distribution, failure-factor hypothesis tests, latency distribution), each linked to the issue that authorizes filling it. **Current status: planning stage — no empirical results yet.** All real-data work is blocked on the Temple University DUA for TUEG/TUSZ and on the companion encoder artifact; per hygiene rule 4, every future table carries a data-provenance note (synthetic / eegmmidb / TUSZ-under-DUA).
 
 ## Repository layout
 
@@ -56,7 +52,7 @@ This is **Paper 2** of the clinical EEG foundation-model series (4 papers). **It
 
 ## Use and validation
 
-No code is committed yet, so there is no test suite to run. When issues #5/#6 land, validation is `python -m pytest -q` on synthetic signals (data-free). Real-data compute is deferred (needs environment/data — TUEG/TUSZ DUA plus the Paper 1 encoder).
+No code is committed yet, so there is no test suite to run. When issues #5/#6 land, validation is `python -m pytest -q` on synthetic signals (data-free). Real-data compute is deferred (needs environment/data — TUEG/TUSZ DUA plus the companion encoder).
 
 ## Keywords
 
