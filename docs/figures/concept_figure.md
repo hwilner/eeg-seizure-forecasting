@@ -1,6 +1,6 @@
 # Concept Figure — Seizure Forecasting with Foundation Encoders
 
-> **Note.** The rendered concept figure is [`01-concept-schematic.png`](01-concept-schematic.png) in this folder — a generated scientific illustration. This file keeps the Mermaid source of the same diagram so it remains editable and re-renderable.
+> **Note.** The committed concept figure is [`01-concept-schematic.png`](01-concept-schematic.png) in this folder — a generated scientific illustration of the frozen-encoder pipeline and the warning timeline. This file keeps the editable pipeline specification of that pipeline, including the SPH and SOP bands and the three evaluation outputs; it is **not** a rendering of the committed raster, which shows the pipeline and a single forecast horizon.
 
 ```mermaid
 flowchart LR

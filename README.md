@@ -12,7 +12,7 @@ The extended introduction develops the prior-work gap (window-level AUROC inflat
 
 ![Concept figure: a frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows](docs/figures/01-concept-schematic.png)
 
-*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable Mermaid source: [docs/figures/concept_figure.md](docs/figures/concept_figure.md).)*
+*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable pipeline specification: [docs/figures/concept_figure.md](docs/figures/concept_figure.md).)*
 
 ## Materials and methods
 
@@ -26,16 +26,18 @@ The work is planned as 14 atomic, dependency-annotated issues (umbrellas #1–#4
 | #6 [S] | SPH/SOP event-based metrics + synthetic tests | #5 |
 | #4 [M] | Umbrella: heads + evaluation | #5, #6 |
 | #11 [XS] | Pre-register SPH/SOP grid in `configs/` | #4 |
-| #10 [S] | Run forecasting on 12 MLSPred-Bench splits | #11 |
+| #10 [S] | Run forecasting on 12 MLSPred-Bench splits | #11, #9 |
 | #8 [S] | Comparison table vs detection/physics-informed baselines | #10 |
 | #2 [L] | Umbrella: MLSPred-Bench evaluation | #4; children #11, #10, #8 |
-| #9 [XS] | Pre-register patient-level failure-factor hypotheses | #2 |
+| #9 [XS] | Pre-register patient-level failure-factor hypotheses | #4 |
 | #7 [S] | Leave-patient-out analysis + hypothesis tests | #9 |
 | #3 [M] | Umbrella: cross-patient generalization | #2; children #9, #7 |
 | #12 [S] | Figure scripts for results package | #3 |
 | #13 [XS] | Reproducibility re-run of tables/figures | #12 |
 | #14 [XS] | Draft manuscript outline | #12 |
 | #1 [L] | Umbrella: results package + manuscript | #3; children #12, #13, #14 |
+
+Every pre-registration precedes the run it governs: the SPH/SOP grid (#11) and the failure-factor hypotheses (#9) are committed before the splits are run (#10), and the leave-patient-out hypotheses (#9) before that analysis (#7). A registration that follows the results it governs is not a registration (`docs/RESULTS.md` Table 1 and Table 6).
 
 ## Results
 
@@ -46,13 +48,20 @@ Paper-style results live in [docs/RESULTS.md](docs/RESULTS.md): a completed stat
 | Path | Contents | Status |
 |---|---|---|
 | `docs/` | Introduction, extended introduction, methods, results skeleton, concept figures | Committed |
+| `tools/` | Repository consistency checks for the issue plan, the layout, the claims the documents make about themselves and the arithmetic of the worked examples | Committed |
 | `src/` | Forecasting heads, SPH/SOP evaluation utilities | Planned — deliverable of issues #5/#6 |
 | `tests/` | Synthetic signal tests | Planned — deliverable of issues #5/#6 |
 | `configs/` | Pre-registered SPH/SOP grid | Planned — deliverable of issue #11 |
 
 ## Use and validation
 
-No code is committed yet, so there is no test suite to run. When issues #5/#6 land, validation is `python -m pytest -q` on synthetic signals (data-free). Real-data compute is deferred (needs environment/data — TUEG/TUSZ DUA plus the companion encoder).
+No research code is committed yet: the forecasting utilities and their synthetic-signal tests are the planned deliverables of issues #5/#6, so there is no forecasting test suite to run. The repository does ship documentation checks, which read the documents and re-derive the claims they make:
+
+```bash
+python tools/check_docs.py
+```
+
+When issues #5/#6 land, validation is `python -m pytest -q` on synthetic signals (data-free). Real-data compute is deferred (needs environment/data — TUEG/TUSZ DUA plus the companion encoder).
 
 ## Keywords
 

@@ -75,9 +75,9 @@
 
 ## Figures
 
-*Figure 1 (committed): Concept schematic — a frozen EEG encoder feeds forecasting heads evaluated under SPH/SOP event-based scoring. Planning artifact, not data.* Source: [`figures/01-concept-schematic.png`](figures/01-concept-schematic.png); editable Mermaid: [`figures/concept_figure.md`](figures/concept_figure.md).
+*Figure 1 (committed): A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. Planning artifact, not data.* Source: [`figures/01-concept-schematic.png`](figures/01-concept-schematic.png); editable pipeline specification: [`figures/concept_figure.md`](figures/concept_figure.md).
 
-![Concept figure](figures/01-concept-schematic.png)
+![Concept figure: a frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows](figures/01-concept-schematic.png)
 
 *Figure 2 (planned — issue #12, data from #10): Sensitivity as a function of false-alarms/hour on continuous seizure-free recordings, traced by sweeping the operating threshold. This is the primary figure of the paper; single operating points (Table 3) are secondary.*
 

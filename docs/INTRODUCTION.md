@@ -2,7 +2,7 @@
 
 ![Concept figure: a frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows](figures/01-concept-schematic.png)
 
-*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable Mermaid source: [figures/concept_figure.md](figures/concept_figure.md).)*
+*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable pipeline specification: [figures/concept_figure.md](figures/concept_figure.md).)*
 
 ## Background
 
@@ -44,7 +44,7 @@ Forecasting heads (temporal convolution and attention-based) are attached to the
 
 ## Scope and boundary
 
-This repository contains planning documents, software, and synthetic-data tests. Forecasting performance is research-grade; no clinical deployment or diagnostic claims are made. TUSZ/TUEG data are used strictly under the Temple University license and are never redistributed.
+This repository currently contains planning documents and repository checks only; the forecasting software and the synthetic-data tests are the planned deliverables of issues #5 and #6. Forecasting performance is research-grade; no clinical deployment or diagnostic claims are made. TUSZ/TUEG data are used strictly under the Temple University license and are never redistributed.
 
 ## References
 
