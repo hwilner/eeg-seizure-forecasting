@@ -14,7 +14,7 @@ think; they converge on the same idea.
 
 ![Concept figure: a frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows](figures/01-concept-schematic.png)
 
-*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable Mermaid source: [figures/concept_figure.md](figures/concept_figure.md).)*
+*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable pipeline specification: [figures/concept_figure.md](figures/concept_figure.md).)*
 
 ---
 

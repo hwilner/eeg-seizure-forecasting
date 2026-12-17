@@ -12,7 +12,7 @@ The extended introduction develops the prior-work gap (window-level AUROC inflat
 
 ![Concept figure: a frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows](docs/figures/01-concept-schematic.png)
 
-*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable Mermaid source: [docs/figures/concept_figure.md](docs/figures/concept_figure.md).)*
+*Figure 1: A frozen EEG encoder feeds forecasting heads that estimate whether a seizure will occur within a horizon, evaluated with seizure prediction and onset windows. (Editable pipeline specification: [docs/figures/concept_figure.md](docs/figures/concept_figure.md).)*
 
 ## Materials and methods
 
@@ -48,7 +48,7 @@ Paper-style results live in [docs/RESULTS.md](docs/RESULTS.md): a completed stat
 | Path | Contents | Status |
 |---|---|---|
 | `docs/` | Introduction, extended introduction, methods, results skeleton, concept figures | Committed |
-| `tools/` | Repository consistency checks for the issue plan and the repository layout | Committed |
+| `tools/` | Repository consistency checks for the issue plan, the layout, the claims the documents make about themselves and the arithmetic of the worked examples | Committed |
 | `src/` | Forecasting heads, SPH/SOP evaluation utilities | Planned — deliverable of issues #5/#6 |
 | `tests/` | Synthetic signal tests | Planned — deliverable of issues #5/#6 |
 | `configs/` | Pre-registered SPH/SOP grid | Planned — deliverable of issue #11 |

@@ -1130,6 +1130,231 @@ def check_embedding_distances(root: Path) -> list[str]:
     return violations
 
 
+# --- Claims the documents make about the repository itself --------------------
+
+# Phrases that mark a sentence as a claim about what the repository holds.
+SCOPE_SUBJECTS = ("this repository", "the repository", "the tree")
+
+# Phrases that mark the content such a claim is about.
+SCOPE_CONTENT = (
+    "software",
+    "code",
+    "test suite",
+    "synthetic-data tests",
+    "synthetic-signal tests",
+    "src/",
+    "tests/",
+    "configs/",
+    "scripts/",
+    "tools/",
+)
+
+# Phrases that mark such a claim as qualified. The forecasting software and
+# the synthetic-data tests are planned deliverables, so a claim that lists
+# them as present content has to say so.
+SCOPE_QUALIFIERS = (
+    "planned",
+    "committed",
+    "deliverable of",
+    "not yet",
+    "yet",
+    "only",
+    "no code",
+)
+
+# The documents that carry the caption of Figure 1.
+FIGURE_DOCUMENTS = (
+    "README.md",
+    "docs/INTRODUCTION.md",
+    "docs/EXTENDED_INTRODUCTION.md",
+    "docs/RESULTS.md",
+)
+
+
+def tracked_documents(root: Path) -> list[Path]:
+    """Return the Markdown documents that the claims are read from.
+
+    The tooling under tools/ is not read: the checks describe the vocabulary
+    they look for, so scanning the tooling would make every check flag its
+    own source. The exclusion is printed on every run, so it is never a
+    silent exemption.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        The documents to read, in a stable order.
+    """
+    documents = [root / "README.md"]
+    documents.extend(sorted(root.glob("docs/**/*.md")))
+    return documents
+
+
+def check_scope_claims(root: Path) -> list[str]:
+    """Verify that no document claims content the tracked tree does not hold.
+
+    A sentence that says what the repository contains must be qualified. The
+    forecasting software and the synthetic-data tests are planned deliverables
+    of issues #5 and #6, so a sentence that lists them as present content is
+    wrong.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the claims are qualified.
+    """
+    violations: list[str] = []
+    for document in tracked_documents(root):
+        text = unwrap_paragraphs(read_text(root, str(document.relative_to(root))))
+        for paragraph in text.split("\n"):
+            for sentence in re.split(r"(?<=[.!?])\s+", paragraph):
+                lowered = sentence.lower()
+                if not any(subject in lowered for subject in SCOPE_SUBJECTS):
+                    continue
+                if not any(content in lowered for content in SCOPE_CONTENT):
+                    continue
+                if any(qualifier in lowered for qualifier in SCOPE_QUALIFIERS):
+                    continue
+                violations.append(
+                    f"{document.relative_to(root)}: the claim {sentence.strip()[:120]!r} lists "
+                    "content without saying that it is planned"
+                )
+    return violations
+
+
+def figure_caption(text: str) -> str:
+    """Return the caption sentence of Figure 1 in a document.
+
+    Args:
+        text: The text of the document.
+
+    Returns:
+        The caption sentence, or an empty string when the document has none.
+    """
+    for line in text.splitlines():
+        if "Figure 1" not in line or ":" not in line:
+            continue
+        _, _, rest = line.partition(":")
+        caption = rest.strip().strip("*").strip()
+        sentence = caption.split(". ")[0].strip()
+        if sentence:
+            return sentence
+    return ""
+
+
+def figure_alt_text(text: str) -> str:
+    """Return the alternative text of the committed concept figure.
+
+    Args:
+        text: The text of the document.
+
+    Returns:
+        The alternative text, or an empty string when the document has none.
+    """
+    for line in text.splitlines():
+        if not line.strip().startswith("!["):
+            continue
+        if "01-concept-schematic.png" not in line:
+            continue
+        return line.split("![", 1)[1].split("](", 1)[0].strip()
+    return ""
+
+
+def check_figure_caption(root: Path) -> list[str]:
+    """Verify that Figure 1 is described the same way everywhere.
+
+    The caption and the alternative text of the committed figure must be
+    identical in every document that shows it, so that the two cannot drift
+    apart. No document may describe the Mermaid file as the source of the
+    committed raster, which shows a different diagram.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the descriptions agree.
+    """
+    violations: list[str] = []
+    captions: dict[str, str] = {}
+    alt_texts: dict[str, str] = {}
+    for relative in FIGURE_DOCUMENTS:
+        text = read_text(root, relative)
+        caption = figure_caption(text)
+        alt_text = figure_alt_text(text)
+        if not caption:
+            raise Unreadable(f"{relative}: the caption of Figure 1 was not found")
+        if not alt_text:
+            raise Unreadable(f"{relative}: the alternative text of Figure 1 was not found")
+        captions[relative] = caption
+        alt_texts[relative] = alt_text
+
+    reference = FIGURE_DOCUMENTS[0]
+    for relative in FIGURE_DOCUMENTS[1:]:
+        if captions[relative] != captions[reference]:
+            violations.append(
+                f"{relative}: the caption of Figure 1 differs from the one in {reference}"
+            )
+        if alt_texts[relative] != alt_texts[reference]:
+            violations.append(
+                f"{relative}: the alternative text of Figure 1 differs from the one in {reference}"
+            )
+
+    for document in tracked_documents(root):
+        relative = str(document.relative_to(root))
+        text = read_text(root, relative)
+        if "Mermaid source of the same diagram" in text:
+            violations.append(
+                f"{relative}: describes the Mermaid as the source of the committed raster"
+            )
+        if "concept_figure.md" in text and "pipeline specification" not in text:
+            violations.append(
+                f"{relative}: points at the concept figure without naming it a pipeline specification"
+            )
+
+    note = read_text(root, "docs/figures/concept_figure.md")
+    for sentence in re.split(r"(?<=[.!?])\s+", note):
+        if "rendering" in sentence and "not" not in sentence:
+            violations.append(
+                "docs/figures/concept_figure.md: does not say that the Mermaid is "
+                "not a rendering of the committed raster"
+            )
+    return violations
+
+
+def check_relative_links(root: Path) -> list[str]:
+    """Verify that every relative link in the documents resolves to a file.
+
+    A link is resolved against the directory of the document that carries it,
+    so a document below the root needs one more level than a document in it.
+    External links are not checked, because the check runs offline.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when every link resolves.
+    """
+    violations: list[str] = []
+    checked = 0
+    for document in tracked_documents(root):
+        text = read_text(root, str(document.relative_to(root)))
+        for match in re.finditer(r"\]\(([^)\s]+)\)", text):
+            target = match.group(1)
+            if target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            checked += 1
+            path = target.split("#")[0]
+            if not path:
+                continue
+            if not (document.parent / path).exists():
+                violations.append(
+                    f"{document.relative_to(root)}: the link {target} does not resolve"
+                )
+    if checked == 0:
+        raise Unreadable("no relative link was found to check")
+    return violations
+
 CHECKS = (
     ("plan ordering", check_plan_ordering),
     ("layout table", check_layout_table),
@@ -1144,7 +1369,11 @@ CHECKS = (
     ("geometry drift", check_geometry_drift),
     ("masked window", check_masked_window),
     ("embedding distances", check_embedding_distances),
+    ("scope claims", check_scope_claims),
+    ("figure caption", check_figure_caption),
+    ("relative links", check_relative_links),
 )
+
 
 def main(argv: list[str] | None = None) -> int:
     """Run every check and report the result.

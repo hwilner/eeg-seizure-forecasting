@@ -38,8 +38,8 @@ MUTATIONS = (
     (
         "layout table",
         "README.md",
-        "| `tools/` | Repository consistency checks for the issue plan and the repository layout | Committed |",
-        "| `tools/` | Repository consistency checks for the issue plan and the repository layout | Planned — deliverable of issue #17 |",
+        "| `tools/` | Repository consistency checks for the issue plan, the layout, the claims the documents make about themselves and the arithmetic of the worked examples | Committed |",
+        "| `tools/` | Repository consistency checks for the issue plan, the layout, the claims the documents make about themselves and the arithmetic of the worked examples | Planned — deliverable of issue #17 |",
     ),
     (
         "toolkit function",
@@ -107,7 +107,26 @@ MUTATIONS = (
         "about 4.2; downstream",
         "about 3.2; downstream",
     ),
-)
+    (
+        "scope claims",
+        "docs/INTRODUCTION.md",
+        "This repository currently contains planning documents and repository checks only; "
+        "the forecasting software and the synthetic-data tests are the planned deliverables "
+        "of issues #5 and #6.",
+        "This repository contains planning documents, software, and synthetic-data tests.",
+    ),
+    (
+        "figure caption",
+        "docs/RESULTS.md",
+        "Figure 1 (committed): A frozen EEG encoder",
+        "Figure 1 (committed): A frozen transformer",
+    ),
+    (
+        "relative links",
+        "README.md",
+        "(docs/figures/concept_figure.md)",
+        "(docs/figures/concept_figure.mdx)",
+    ),)
 
 
 def copy_tree(source: Path, destination: Path) -> None:
