@@ -300,8 +300,9 @@ is the main reason seizure-warning devices fail in practice.
 **Road 1 — Frequencies: one slider, two cells.** A warning threshold moves
 counts between the cells of the 2×2 table and nowhere else. *Worked
 example:* lowering the threshold catches the 4th seizure (sensitivity 75% →
-100%) but converts 11 quiet hours' warnings from "not issued" to "issued"
-(false alarms 10 → 22). Nothing else changed — the trade-off *is* the cell
+100%) and issues warnings in the hours that were silent, so the false-alarm
+rate rises from 1 per hour to 2 per hour — over the 10 hours of the recording,
+false alarms 10 → 20. Nothing else changed — the trade-off *is* the cell
 migration. *What it buys you:* you can trace any claimed improvement to
 exactly which counts moved. *What it costs you:* says nothing about
 whether a *better model* could shift the whole frontier, not just slide
@@ -357,13 +358,14 @@ were real) — the exact trap Section 4 warns about.
 
 **Road 2 — Information by counting: what the score tells you.** Ask how
 many yes/no questions about the window's label the score answers. A
-useless score answers 0; a perfect one answers all. *Worked example:* 9
-windows, 3 P and 6 C: before seeing scores, guessing a window's label
-takes log2(9) − (3/9)·log2(3) − (6/9)·log2(6) ≈ 0.92 questions on average.
-After thresholding at 0.5, the "high" group holds 3 P and 1 C — within it
-the uncertainty is about (1/4)·2 = 0.81 questions, and weighted with the
-clean "low" group the remaining uncertainty drops below 0.92 — the score
-answered a fraction of a question. *What it buys you:* a currency in
+useless score answers 0; a perfect one answers all. *Worked example:* the 6
+windows of the table above, 3 of them P and 3 C: before seeing scores,
+guessing a window's label takes log2(6) − (3/6)·log2(3) − (3/6)·log2(3) =
+1.00 questions on average. After thresholding at 0.30, the "high" group holds
+3 P and 1 C — within it the uncertainty is −(3/4)·log2(3/4) − (1/4)·log2(1/4)
+≈ 0.81 questions, and weighted with the clean "low" group (the two C windows
+below 0.30) the remaining uncertainty drops below 1.00 — the score answered
+a fraction of a question. *What it buys you:* a currency in
 which ranking, calibration — when the model says 70%, it should be right
 about 70% of the time; in symbols, $`P(\text{event} \mid \hat{p} = 0.7) = 0.7`$ —
 and rarity can be compared on one scale.
@@ -466,7 +468,7 @@ near-duplicates in effect.
 **Road 2 — Frequencies: per-patient scoreboards.** With 10 held-out
 patients, you get 10 little 2×2 tables, not one. *Worked example:*
 sensitivities 0.9, 0.85, 0.8, 0.75, 0.7, 0.6, 0.5, 0.4, 0.2, 0.1 — the
-average (0.59) hides the truth that the system is excellent for 4 patients
+average (0.58) hides the truth that the system is excellent for 4 patients
 and useless for 3; report the spread, not just the mean. *What it buys
 you:* "how much variance is patient-specific?" — a core research question
 of this paper — is just the width of ten numbers. *What it costs you:*

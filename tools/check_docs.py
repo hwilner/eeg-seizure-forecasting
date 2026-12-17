@@ -20,6 +20,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import math
 import re
 import sys
 from pathlib import Path
@@ -271,11 +272,879 @@ def check_layout_table(root: Path) -> list[str]:
     return violations
 
 
+# --- Worked-example arithmetic ------------------------------------------------
+
+# The document writes inline mathematics as a backtick-quoted span inside dollar
+# signs. The markup is removed before parsing so that a checker reads the
+# expression rather than its formatting.
+MATH_MARKUP = re.compile(r"\$\`([^\`]*)\`\$")
+
+# Number words the document uses in prose where a digit would break the flow.
+NUMBER_WORDS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "twice": 2,
+    "once": 1,
+}
+
+
+def normalize_markup(text: str) -> str:
+    """Return the document text with its inline-math markup removed.
+
+    The arrows and the approximation sign are rewritten as well, so that a
+    parser can read a sequence of numbers or an equality.
+
+    Args:
+        text: The document text to normalize.
+
+    Returns:
+        The text with the inline-math markup removed.
+    """
+    plain = MATH_MARKUP.sub(r"\1", text)
+    return plain.replace(r"\to", "->").replace(r"\approx", "~=").replace("\u2248", "~=")
+
+
+def close_enough(stated: float, computed: float, tolerance: float = 5e-3) -> bool:
+    """Return whether a stated number matches a computed one.
+
+    The tolerance is half a unit in the last written decimal, so a value that
+    was rounded for the reader still counts as a match.
+
+    Args:
+        stated: The number the document states.
+        computed: The number recomputed from the data of the document.
+        tolerance: The largest accepted difference.
+
+    Returns:
+        True when the two numbers agree within the tolerance.
+    """
+    return abs(stated - computed) <= tolerance
+
+
+def unwrap_paragraphs(text: str) -> str:
+    """Return the text with the soft line breaks of prose paragraphs joined.
+
+    The document wraps its prose, so a single sentence can be split over
+    several lines. Fenced code blocks keep their line structure, so that a
+    table inside a block can still be read line by line.
+
+    Args:
+        text: The document text to unwrap.
+
+    Returns:
+        The text with one line per prose paragraph.
+    """
+    output: list[str] = []
+    buffer: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            if buffer:
+                output.append(" ".join(buffer))
+                buffer = []
+            output.append(line)
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            output.append(line)
+            continue
+        if not line.strip():
+            if buffer:
+                output.append(" ".join(buffer))
+                buffer = []
+            output.append("")
+            continue
+        buffer.append(line.strip())
+    if buffer:
+        output.append(" ".join(buffer))
+    return "\n".join(output)
+
+
+def extended_introduction(root: Path) -> str:
+    """Return the extended introduction ready to be parsed.
+
+    The prose paragraphs are unwrapped and the inline-math markup is removed,
+    so that a checker reads a sentence rather than its line breaks.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        The normalized text of the extended introduction.
+    """
+    return normalize_markup(unwrap_paragraphs(read_text(root, "docs/EXTENDED_INTRODUCTION.md")))
+
+
+def check_toolkit_function(root: Path) -> list[str]:
+    """Verify the rule, the iteration and the fixed point of the toolkit.
+
+    The toolkit introduces the rule f(x) = 3 - x/2 with its value at 0 and at
+    3, the iteration that starts at 0, and the fixed point the iteration
+    settles on. Every number is recomputed from the rule itself.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the example reconciles.
+    """
+    text = extended_introduction(root)
+    violations: list[str] = []
+
+    match = re.search(
+        r"If f\(x\) = ([0-9]+(?:\.[0-9]+)?) - x/([0-9]+(?:\.[0-9]+)?), then f\(0\) = ([0-9]+(?:\.[0-9]+)?) and f\(3\) = ([0-9]+(?:\.[0-9]+)?)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the toolkit function example was not found")
+    intercept = float(match.group(1))
+    divisor = float(match.group(2))
+    stated_at_zero = float(match.group(3))
+    stated_at_three = float(match.group(4))
+    if not close_enough(stated_at_zero, intercept):
+        violations.append(f"the toolkit states f(0) = {stated_at_zero}, which is not {intercept}")
+    if not close_enough(stated_at_three, intercept - 3 / divisor):
+        violations.append(
+            f"the toolkit states f(3) = {stated_at_three}, which is not {intercept - 3 / divisor}"
+        )
+
+    match = re.search(
+        r"the fixed point is x_\* = ([0-9]+(?:\.[0-9]+)?) because ([0-9]+(?:\.[0-9]+)?) - ([0-9]+(?:\.[0-9]+)?)/([0-9]+(?:\.[0-9]+)?) = ([0-9]+(?:\.[0-9]+)?)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the toolkit fixed-point example was not found")
+    stated_fixed = float(match.group(1))
+    stated_result = float(match.group(5))
+    stated_sum = float(match.group(2)) - float(match.group(3)) / float(match.group(4))
+    if not close_enough(stated_result, stated_sum):
+        violations.append("the toolkit fixed-point arithmetic does not add up")
+    solved = intercept / (1 + 1 / divisor)
+    if not close_enough(stated_fixed, solved):
+        violations.append(f"the toolkit states the fixed point {stated_fixed}, which is not {solved}")
+
+    match = re.search(
+        r"Starting at 0 with the rule above gives ([0-9]+(?:\.[0-9]+)?) -> ([0-9]+(?:\.[0-9]+)?) -> ([0-9]+(?:\.[0-9]+)?) -> ([0-9]+(?:\.[0-9]+)?)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the toolkit iteration was not found")
+    terms = [float(match.group(index)) for index in range(1, 5)]
+    if not close_enough(terms[0], 0.0):
+        violations.append(f"the toolkit iteration starts at {terms[0]}, not at 0")
+    for index in range(1, len(terms)):
+        expected = intercept - terms[index - 1] / divisor
+        if not close_enough(terms[index], expected):
+            violations.append(
+                f"the toolkit iteration states {terms[index]} after {terms[index - 1]}, which is not {expected}"
+            )
+    settled = terms[-1]
+    for _ in range(200):
+        settled = intercept - settled / divisor
+    if abs(settled - stated_fixed) > 0.01:
+        violations.append(
+            f"the toolkit iteration settles at {settled:.4f}, not at the stated fixed point {stated_fixed}"
+        )
+    return violations
+
+
+def check_toolkit_ratios(root: Path) -> list[str]:
+    """Verify the ratios the toolkit states for sensitivity, alarms and AUROC.
+
+    Each ratio is recomputed from the counts the document gives.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the ratios reconcile.
+    """
+    text = extended_introduction(root)
+    violations: list[str] = []
+
+    match = re.search(r"(\d+) of (\d+) seizures warned: sensitivity = ([0-9]+(?:\.[0-9]+)?)", text)
+    if not match:
+        raise Unreadable("the toolkit sensitivity example was not found")
+    hits = int(match.group(1))
+    total = int(match.group(2))
+    stated = float(match.group(3))
+    if not close_enough(stated, hits / total):
+        violations.append(f"the toolkit states sensitivity {stated}, which is not {hits}/{total}")
+
+    match = re.search(r"(\d+) empty warnings over (\d+) hours is ([0-9]+(?:\.[0-9]+)?) alarms/hour", text)
+    if not match:
+        raise Unreadable("the toolkit false-alarm example was not found")
+    alarms = int(match.group(1))
+    hours = int(match.group(2))
+    stated = float(match.group(3))
+    if not close_enough(stated, alarms / hours):
+        violations.append(f"the toolkit states {stated} alarms/hour, which is not {alarms}/{hours}")
+
+    match = re.search(r"(\d+) wins of (\d+) pairs: AUROC = (\d+)/(\d+) ~= ([0-9]+(?:\.[0-9]+)?)", text)
+    if not match:
+        raise Unreadable("the toolkit AUROC example was not found")
+    wins = int(match.group(1))
+    pairs = int(match.group(2))
+    numerator = int(match.group(3))
+    denominator = int(match.group(4))
+    stated = float(match.group(5))
+    if (numerator, denominator) != (wins, pairs):
+        violations.append(f"the toolkit states AUROC {numerator}/{denominator} but counts {wins} of {pairs} pairs")
+    if not close_enough(stated, wins / pairs):
+        violations.append(f"the toolkit states AUROC {stated}, which is not {wins}/{pairs}")
+
+    match = re.search(
+        r"Equal votes on ([0-9]+(?:\.[0-9]+)?) and ([0-9]+(?:\.[0-9]+)?) give ([0-9]+(?:\.[0-9]+)?); a (\d+):(\d+) vote gives ([0-9]+(?:\.[0-9]+)?)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the toolkit weighted-average example was not found")
+    first = float(match.group(1))
+    second = float(match.group(2))
+    stated_equal = float(match.group(3))
+    weight_first = float(match.group(4))
+    weight_second = float(match.group(5))
+    stated_weighted = float(match.group(6))
+    if not close_enough(stated_equal, (first + second) / 2):
+        violations.append(f"the toolkit states {stated_equal} for equal votes, which is not {(first + second) / 2}")
+    weighted = (weight_first * first + weight_second * second) / (weight_first + weight_second)
+    if not close_enough(stated_weighted, weighted):
+        violations.append(f"the toolkit states {stated_weighted} for a weighted vote, which is not {weighted}")
+    return violations
+
+
+def score_table(text: str) -> tuple[list[float], list[str]]:
+    """Return the scores and the labels of the AUROC example table.
+
+    Args:
+        text: The normalized text of the extended introduction.
+
+    Returns:
+        A tuple of the scores and the matching labels.
+
+    Raises:
+        Unreadable: If the table cannot be read.
+    """
+    score_match = re.search(r"^score:\s+((?:\.\d+\s*)+)$", text, re.MULTILINE)
+    truth_match = re.search(r"^truth:\s+((?:[PC]\s+)+)", text, re.MULTILINE)
+    if not score_match or not truth_match:
+        raise Unreadable("the AUROC score table was not found")
+    scores = [float(token) for token in score_match.group(1).split()]
+    labels = [token for token in truth_match.group(1).split() if token]
+    if len(scores) != len(labels):
+        raise Unreadable("the AUROC score table and its labels have different lengths")
+    return scores, labels
+
+
+def check_auroc_example(root: Path) -> list[str]:
+    """Verify the AUROC worked example against its own score table.
+
+    The table lists six windows with a score and a label. The pairwise wins,
+    the number of pairs and the per-window breakdown the text states are
+    recomputed from that table.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the example reconciles.
+    """
+    text = extended_introduction(root)
+    scores, labels = score_table(text)
+    violations: list[str] = []
+
+    positives = [score for score, label in zip(scores, labels) if label == "P"]
+    negatives = [score for score, label in zip(scores, labels) if label == "C"]
+    wins = sum(1 for positive in positives for negative in negatives if positive > negative)
+    pairs = len(positives) * len(negatives)
+
+    match = re.search(r"(\d+) P['’]s × (\d+) C['’]s = (\d+) pairs; the P wins (\d+) of them", text)
+    if not match:
+        raise Unreadable("the AUROC pair count was not found")
+    if int(match.group(1)) != len(positives) or int(match.group(2)) != len(negatives):
+        violations.append(
+            "the AUROC example states a different number of positives and negatives than its table"
+        )
+    if int(match.group(3)) != pairs:
+        violations.append(f"the AUROC example states {match.group(3)} pairs, which is not {pairs}")
+    if int(match.group(4)) != wins:
+        violations.append(f"the AUROC example states {match.group(4)} winning pairs, which is not {wins}")
+
+    per_positive = {
+        score: sum(1 for negative in negatives if score > negative) for score in positives
+    }
+    match = re.search(
+        r"the \.(\d+) P loses to the \.(\d+) C and beats the \.(\d+) C and \.(\d+) C \((\d+) wins\)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the AUROC per-window breakdown was not found")
+    stated_score = float("0." + match.group(1))
+    lost_to = float("0." + match.group(2))
+    beat_first = float("0." + match.group(3))
+    beat_second = float("0." + match.group(4))
+    stated_wins = int(match.group(5))
+    if per_positive.get(stated_score) != stated_wins:
+        violations.append(
+            f"the AUROC breakdown states {stated_wins} wins for the {stated_score} window, which is not {per_positive.get(stated_score)}"
+        )
+    if stated_score >= lost_to:
+        violations.append(f"the AUROC breakdown says the {stated_score} window loses to the {lost_to} window")
+    if not (stated_score > beat_first and stated_score > beat_second):
+        violations.append(f"the AUROC breakdown says the {stated_score} window beats windows it does not")
+
+    match = re.search(r"the \.(\d+) and \.(\d+) P['’]s win all (\d+) each", text)
+    if not match:
+        raise Unreadable("the AUROC breakdown of the strong windows was not found")
+    stated_each = int(match.group(3))
+    for index in (1, 2):
+        score = float("0." + match.group(index))
+        if per_positive.get(score) != stated_each:
+            violations.append(
+                f"the AUROC breakdown states {stated_each} wins for the {score} window, which is not {per_positive.get(score)}"
+            )
+    if stated_each != len(negatives):
+        violations.append(f"the AUROC breakdown states {stated_each} wins against {len(negatives)} calm windows")
+    return violations
+
+def check_sph_sop_grading(root: Path) -> list[str]:
+    """Verify the SPH and SOP worked example of Section 3.
+
+    The example fixes a seizure-occurrence period, a seizure-prediction
+    horizon and an onset time, then grades three warnings. The grade of each
+    warning is recomputed from those three numbers.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the example reconciles.
+    """
+    text = extended_introduction(root)
+    violations: list[str] = []
+
+    sop_match = re.search(r"\*\*SOP \(seizure-occurrence period\)\*\* = (\d+) minutes", text)
+    sph_match = re.search(r"\*\*SPH \(seizure-prediction horizon\)\*\* = (\d+) minutes", text)
+    onset_match = re.search(r"a seizure that begins at \*\*(\d+):(\d+)\*\*", text)
+    if not (sop_match and sph_match and onset_match):
+        raise Unreadable("the SPH and SOP definitions were not found")
+    period = int(sop_match.group(1))
+    horizon = int(sph_match.group(1))
+    onset = int(onset_match.group(1)) * 60 + int(onset_match.group(2))
+
+    warnings = list(
+        re.finditer(
+            r"Warning at (\d+):(\d+)\s+->(?: seizure at (\d+):(\d+))?(?: is)? (\d+) min later -> ([^\n]+?) -> ([^\n]+)",
+            text,
+        )
+    )
+    if len(warnings) != 3:
+        raise Unreadable(f"expected three graded warnings, found {len(warnings)}")
+    for warning in warnings:
+        minute = int(warning.group(1)) * 60 + int(warning.group(2))
+        stated_minutes = int(warning.group(5))
+        stated_verdict = warning.group(7).strip()
+        delta = onset - minute
+        if delta != stated_minutes:
+            violations.append(
+                f"the SPH and SOP example states {stated_minutes} minutes for the "
+                f"warning at {warning.group(1)}:{warning.group(2)}, which is {delta}"
+            )
+        if delta > period:
+            expected = "FALSE ALARM"
+        elif delta <= horizon:
+            expected = "TOO LATE"
+        else:
+            expected = "CORRECT FORECAST"
+        if expected not in stated_verdict:
+            violations.append(
+                f"the SPH and SOP example grades the warning at "
+                f"{warning.group(1)}:{warning.group(2)} as {stated_verdict}, "
+                f"which should be {expected}"
+            )
+
+    match = re.search(r"warning at (\d+):(\d+) opens \[(\d+):(\d+), (\d+):(\d+)\]", text)
+    if not match:
+        raise Unreadable("the warning interval was not found")
+    opened = int(match.group(1)) * 60 + int(match.group(2))
+    interval_start = int(match.group(3)) * 60 + int(match.group(4))
+    interval_end = int(match.group(5)) * 60 + int(match.group(6))
+    if interval_start != opened:
+        violations.append("the warning interval does not start at the warning")
+    if interval_end - opened != period:
+        violations.append(f"the warning interval is not {period} minutes long")
+
+    match = re.search(r"(\d+):(\d+) ∉ \[(\d+):(\d+), (\d+):(\d+)\]", text)
+    if not match:
+        raise Unreadable("the no-man's-land interval was not found")
+    warning_time = int(match.group(1)) * 60 + int(match.group(2))
+    buffer_start = int(match.group(3)) * 60 + int(match.group(4))
+    buffer_end = int(match.group(5)) * 60 + int(match.group(6))
+    if buffer_end - buffer_start != horizon:
+        violations.append(f"the no-man's-land interval is not {horizon} minutes long")
+    if buffer_end != onset:
+        violations.append("the no-man's-land interval does not end at the seizure onset")
+    if buffer_start <= warning_time <= buffer_end:
+        violations.append("the warning the example calls correct falls inside the no-man's land")
+    return violations
+
+
+def check_event_table(root: Path) -> list[str]:
+    """Verify the event-level worked example of Section 3.
+
+    The example counts hits, misses and false alarms, and states the
+    sensitivity and the false-alarm rate both in prose and in the displayed
+    formula. All three statements are recomputed from the counts.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the example reconciles.
+    """
+    text = extended_introduction(root)
+    violations: list[str] = []
+
+    match = re.search(r"(\d+) seizures, (\d+) warned in time, (\d+) missed", text)
+    if not match:
+        raise Unreadable("the event-level example counts were not found")
+    seizures = int(match.group(1))
+    hits = int(match.group(2))
+    misses = int(match.group(3))
+    if hits + misses != seizures:
+        violations.append(f"the event-level example counts {hits} hits and {misses} misses for {seizures} seizures")
+
+    match = re.search(r"(\d+) warnings total were false alarms over (\d+) hours", text)
+    if not match:
+        raise Unreadable("the event-level false-alarm count was not found")
+    false_alarms = int(match.group(1))
+    hours = int(match.group(2))
+
+    match = re.search(r"sensitivity (\d+)/(\d+) = (\d+)%, false-alarm rate (\d+)/(\d+) = ([0-9]+(?:\.[0-9]+)?)/hour", text)
+    if not match:
+        raise Unreadable("the event-level summary was not found")
+    stated_sensitivity = float(match.group(3)) / 100
+    stated_rate = float(match.group(6))
+    if not close_enough(stated_sensitivity, hits / seizures):
+        violations.append(f"the event-level example states sensitivity {stated_sensitivity}, which is not {hits}/{seizures}")
+    if not close_enough(stated_rate, false_alarms / hours):
+        violations.append(f"the event-level example states {stated_rate} alarms/hour, which is not {false_alarms}/{hours}")
+
+    match = re.search(r"\\frac\{(\d+)\}\{(\d+) \+ (\d+)\} = ([0-9]+(?:\.[0-9]+)?)", text)
+    if not match:
+        raise Unreadable("the displayed sensitivity formula was not found")
+    numerator = int(match.group(1))
+    denominator_hits = int(match.group(2))
+    denominator_misses = int(match.group(3))
+    stated = float(match.group(4))
+    if (numerator, denominator_hits, denominator_misses) != (hits, hits, misses):
+        violations.append("the displayed sensitivity formula does not use the counted hits and misses")
+    if not close_enough(stated, numerator / (denominator_hits + denominator_misses)):
+        violations.append(
+        f"the displayed sensitivity formula states {stated}, which is not "
+        f"{numerator}/{denominator_hits + denominator_misses}"
+    )
+
+    match = re.search(r"\\frac\{(\d+)\}\{(\d+)\} = ([0-9]+(?:\.[0-9]+)?)/\\text\{hour\}", text)
+    if not match:
+        raise Unreadable("the displayed false-alarm formula was not found")
+    numerator = int(match.group(1))
+    denominator = int(match.group(2))
+    stated = float(match.group(3))
+    if (numerator, denominator) != (false_alarms, hours):
+        violations.append("the displayed false-alarm formula does not use the counted false alarms and hours")
+    if not close_enough(stated, numerator / denominator):
+        violations.append(f"the displayed false-alarm formula states {stated}, which is not {numerator}/{denominator}")
+    return violations
+
+
+def check_false_alarm_scenario(root: Path) -> list[str]:
+    """Verify the two-system scenario of Section 4.
+
+    The scenario states the recording length, the seizures, the sensitivity of
+    each system and the false-alarm rate of each system, and then moves the
+    false-alarm count when the threshold is lowered. Every count is
+    recomputed.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the scenario reconciles.
+    """
+    text = extended_introduction(root)
+    violations: list[str] = []
+
+    match = re.search(r"the same (\d+) hours containing (\d+) seizures", text)
+    if not match:
+        raise Unreadable("the two-system scenario was not found")
+    hours = int(match.group(1))
+    seizures = int(match.group(2))
+
+    match = re.search(
+        r"System A: (\d+) of (\d+) seizures warned in time, (\d+) false alarm per hour",
+        text,
+    )
+    if not match:
+        raise Unreadable("system A of the scenario was not found")
+    a_hits = int(match.group(1))
+    a_total = int(match.group(2))
+    a_rate = float(match.group(3))
+
+    match = re.search(
+        r"System B: (\d+) of (\d+) seizures warned,\s+(\d+) false alarms per hour",
+        text,
+    )
+    if not match:
+        raise Unreadable("system B of the scenario was not found")
+    b_hits = int(match.group(1))
+    b_total = int(match.group(2))
+    b_rate = float(match.group(3))
+
+    if (a_total, b_total) != (seizures, seizures):
+        violations.append("the two systems do not watch the same number of seizures")
+
+    match = re.search(r"\((\d+)% vs (\d+)%\)", text)
+    if not match:
+        raise Unreadable("the sensitivity comparison of the scenario was not found")
+    stated_b = float(match.group(1)) / 100
+    stated_a = float(match.group(2)) / 100
+    if not close_enough(stated_b, b_hits / b_total):
+        violations.append(f"the scenario states {stated_b} sensitivity for system B, which is not {b_hits}/{b_total}")
+    if not close_enough(stated_a, a_hits / a_total):
+        violations.append(f"the scenario states {stated_a} sensitivity for system A, which is not {a_hits}/{a_total}")
+
+    match = re.search(
+        r"the false-alarm rate rises from ([0-9]+(?:\.[0-9]+)?) per hour to ([0-9]+(?:\.[0-9]+)?) per hour — over the (\d+) hours of the recording, false alarms (\d+) → (\d+)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the false-alarm trade-off of the scenario was not found")
+    low_rate = float(match.group(1))
+    high_rate = float(match.group(2))
+    stated_hours = int(match.group(3))
+    stated_low = int(match.group(4))
+    stated_high = int(match.group(5))
+    if stated_hours != hours:
+        violations.append(f"the trade-off counts {stated_hours} hours, but the scenario watches {hours}")
+    if not close_enough(stated_low, low_rate * stated_hours):
+        violations.append(
+        f"the trade-off states {stated_low} false alarms, which is not {low_rate} per hour over {stated_hours} hours"
+    )
+    if not close_enough(stated_high, high_rate * stated_hours):
+        violations.append(
+        f"the trade-off states {stated_high} false alarms, which is not {high_rate} per hour over {stated_hours} hours"
+    )
+    if not close_enough(low_rate, a_rate):
+        violations.append(f"the trade-off starts at {low_rate} false alarms per hour, but system A runs at {a_rate}")
+    return violations
+
+
+def check_information_counting(root: Path) -> list[str]:
+    """Verify the information-counting worked example of Section 5.
+
+    The example states the window set, the threshold, the composition of the
+    high group and the uncertainty inside it. All of them are recomputed
+    from the score table of the same section.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the example reconciles.
+    """
+    text = extended_introduction(root)
+    scores, labels = score_table(text)
+    violations: list[str] = []
+
+    match = re.search(
+        r"the (\d+) windows of the table above, (\d+) of them P and (\d+) C: before seeing scores, guessing a window['’]s label takes log2\((\d+)\) − \((\d+)/(\d+)\)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the information-counting example was not found")
+    windows = int(match.group(1))
+    stated_positives = int(match.group(2))
+    stated_negatives = int(match.group(3))
+    logarithm = int(match.group(4))
+    if windows != len(scores):
+        violations.append(f"the information-counting example uses {windows} windows, but the score table has {len(scores)}")
+    positives = sum(1 for label in labels if label == "P")
+    negatives = sum(1 for label in labels if label == "C")
+    if (stated_positives, stated_negatives) != (positives, negatives):
+        violations.append(
+            "the information-counting example states a different number of positives and negatives than its table"
+        )
+    if logarithm != windows:
+        violations.append(f"the information-counting example takes log2({logarithm}) of {windows} windows")
+
+    information = math.log2(windows)
+    information -= (positives / windows) * math.log2(positives)
+    information -= (negatives / windows) * math.log2(negatives)
+    match = re.search(r"= ([0-9]+(?:\.[0-9]+)?) questions on average", text)
+    if not match:
+        raise Unreadable("the stated average uncertainty was not found")
+    stated = float(match.group(1))
+    if not close_enough(stated, information):
+        violations.append(f"the information-counting example states {stated} questions, which is not {information:.4f}")
+
+    match = re.search(
+        r"After thresholding at ([0-9]+(?:\.[0-9]+)?), the \"high\" group holds (\d+) P and (\d+) C",
+        text,
+    )
+    if not match:
+        raise Unreadable("the threshold of the information-counting example was not found")
+    threshold = float(match.group(1))
+    stated_high_positives = int(match.group(2))
+    stated_high_negatives = int(match.group(3))
+    high = [label for score, label in zip(scores, labels) if score >= threshold]
+    low = [label for score, label in zip(scores, labels) if score < threshold]
+    if (high.count("P"), high.count("C")) != (stated_high_positives, stated_high_negatives):
+        violations.append(
+            f"at threshold {threshold} the high group holds {high.count('P')} P and {high.count('C')} C, not {stated_high_positives} P and {stated_high_negatives} C"
+        )
+    if "P" in low:
+        violations.append(f"at threshold {threshold} the low group still holds a positive window")
+
+    match = re.search(
+        r"the uncertainty is −\((\d+)/(\d+)\)·log2\(\d+/\d+\) − \((\d+)/(\d+)\)·log2\(\d+/\d+\) ~= ([0-9]+(?:\.[0-9]+)?) questions",
+        text,
+    )
+    if not match:
+        raise Unreadable("the stated uncertainty inside the high group was not found")
+    high_count = int(match.group(2))
+    stated_high_entropy = float(match.group(5))
+    computed = 0.0
+    for count in (int(match.group(1)), int(match.group(3))):
+        if count:
+            computed -= (count / high_count) * math.log2(count / high_count)
+    if not close_enough(stated_high_entropy, computed):
+        violations.append(
+            f"the example states {stated_high_entropy} questions inside the high group, which is not {computed:.4f}"
+        )
+
+    match = re.search(r"the remaining uncertainty drops below ([0-9]+(?:\.[0-9]+)?)", text)
+    if not match:
+        raise Unreadable("the stated remaining uncertainty was not found")
+    bound = float(match.group(1))
+    residual = (len(high) / len(scores)) * computed
+    if residual >= bound:
+        violations.append(f"the remaining uncertainty {residual:.4f} is not below the stated {bound}")
+    return violations
+
+
+def check_per_patient_spread(root: Path) -> list[str]:
+    """Verify the mean of the per-patient sensitivities of Section 7.
+
+    The example lists ten per-patient sensitivities and states their mean.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the mean reconciles.
+    """
+    text = extended_introduction(root)
+    violations: list[str] = []
+    match = re.search(r"sensitivities ([\d., ]+) — the average \(([0-9]+(?:\.[0-9]+)?)\)", text)
+    if not match:
+        raise Unreadable("the per-patient sensitivity example was not found")
+    values = [float(token) for token in match.group(1).split(",") if token.strip()]
+    stated = float(match.group(2))
+    mean = sum(values) / len(values)
+    if not close_enough(stated, mean):
+        violations.append(f"the per-patient example states a mean of {stated}, which is not {mean:.4f}")
+    return violations
+
+
+def check_geometry_drift(root: Path) -> list[str]:
+    """Verify the geometry worked example of Section 2.
+
+    The example lists four points, the step between them, the number of steps
+    taken and the danger zone the extrapolation lands in.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the example reconciles.
+    """
+    text = extended_introduction(root)
+    match = re.search(
+        r"points \((-?[0-9]+(?:\.[0-9]+)?),\s*(-?[0-9]+(?:\.[0-9]+)?)\), \((-?[0-9]+(?:\.[0-9]+)?),\s*(-?[0-9]+(?:\.[0-9]+)?)\), \((-?[0-9]+(?:\.[0-9]+)?),\s*(-?[0-9]+(?:\.[0-9]+)?)\), \((-?[0-9]+(?:\.[0-9]+)?),\s*(-?[0-9]+(?:\.[0-9]+)?)\) — each step adds roughly \(([0-9]+(?:\.[0-9]+)?),\s*([0-9]+(?:\.[0-9]+)?)\); (\w+) more steps land near \(([0-9]+(?:\.[0-9]+)?),\s*([0-9]+(?:\.[0-9]+)?)\), inside a danger zone defined as x > ([0-9]+(?:\.[0-9]+)?) and y > ([0-9]+(?:\.[0-9]+)?)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the geometry worked example was not found")
+    points = [
+        (float(match.group(index)), float(match.group(index + 1)))
+        for index in (1, 3, 5, 7)
+    ]
+    step = (float(match.group(9)), float(match.group(10)))
+    steps_word = match.group(11).lower()
+    if steps_word not in NUMBER_WORDS:
+        raise Unreadable(f"the geometry example uses the unknown step count {steps_word!r}")
+    steps = NUMBER_WORDS[steps_word]
+    landing = (float(match.group(12)), float(match.group(13)))
+    limit_x = float(match.group(14))
+    limit_y = float(match.group(15))
+
+    violations: list[str] = []
+    for index in range(1, len(points)):
+        observed = (points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1])
+        if abs(observed[0] - step[0]) > 0.25 or abs(observed[1] - step[1]) > 0.25:
+            violations.append(f"the geometry example steps by {observed}, which is not roughly {step}")
+    expected = (points[-1][0] + steps * step[0], points[-1][1] + steps * step[1])
+    if abs(expected[0] - landing[0]) > 0.05 or abs(expected[1] - landing[1]) > 0.05:
+        violations.append(f"the geometry example lands at {landing}, which is not {expected}")
+    if not landing[0] > limit_x or not landing[1] > limit_y:
+        violations.append(f"the geometry example lands at {landing}, which is not inside the danger zone")
+    return violations
+
+
+def check_masked_window(root: Path) -> list[str]:
+    """Verify the masked-window worked example of Section 6.
+
+    The example hides one value of a repeating pattern, gives the state walk
+    the pattern produces, and states the tally of one row of the transition
+    table.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the example reconciles.
+    """
+    text = extended_introduction(root)
+    violations: list[str] = []
+
+    match = re.search(r"^0, 3, 0, -3, \?, 3, 0, -3$", text, re.MULTILINE)
+    if not match:
+        raise Unreadable("the masked-window sequence was not found")
+    values = [0.0, 3.0, 0.0, -3.0, None, 3.0, 0.0, -3.0]
+    hidden = 0.0
+    for period in range(1, len(values)):
+        known = [values[index] for index in range(len(values)) if values[index] is not None]
+        if all(values[index] == values[index % period] for index in range(len(values)) if values[index] is not None):
+            hidden = values[4 % period]
+            break
+    if hidden != 0.0:
+        violations.append(f"the masked-window pattern hides {hidden}, which is not 0")
+
+    if "the walk M,H,M,L,?,M,H,M,L has a near-deterministic table" not in text:
+        raise Unreadable("the masked-window state walk was not found")
+
+    match = re.search(r"row L reads .next = M, 1/1.", text)
+    if not match:
+        raise Unreadable("the transition-table tally was not found")
+    walk = ["M", "H", "M", "L", "M", "M", "H", "M", "L"]
+    successors = [walk[index + 1] for index in range(len(walk) - 1) if walk[index] == "L"]
+    if not successors or any(state != "M" for state in successors):
+        violations.append(f"the walk does not make L lead to M always: {successors}")
+    if len(successors) != 1:
+        violations.append(f"the tally states one transition for L, but the walk has {len(successors)}")
+
+    match = re.search(
+        r"in M,H,M,L the symbol M appears (\w+), followed by (\w+) (\w+) and (\w+) (\w+), so row M gets one tally in each of columns (\w+) and (\w+)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the row-M tally was not found")
+    short = ["M", "H", "M", "L"]
+    stated_counts = {
+        "M": NUMBER_WORDS.get(match.group(1).lower()),
+        "H": NUMBER_WORDS.get(match.group(3).lower()),
+        "L": NUMBER_WORDS.get(match.group(5).lower()),
+    }
+    for state in ("M", "H", "L"):
+        count = short.count(state)
+        if stated_counts[state] != count:
+            violations.append(f"the tally states {stated_counts[state]} occurrences of {state}, which is not {count}")
+    columns = {match.group(6), match.group(7)}
+    leading = {short[index + 1] for index in range(len(short) - 1) if short[index] == "M"}
+    if columns != leading:
+        violations.append(f"the tally names the columns {sorted(columns)}, but M leads to {sorted(leading)}")
+    return violations
+
+
+def check_embedding_distances(root: Path) -> list[str]:
+    """Verify the worked examples of the reconstruction roads of Section 6.
+
+    The neighbour vote and the two map distances are recomputed from the
+    coordinates the example states.
+
+    Args:
+        root: The repository root.
+
+    Returns:
+        A list of violation messages; empty when the examples reconcile.
+    """
+    text = extended_introduction(root)
+    violations: list[str] = []
+
+    match = re.search(
+        r"neighbors b = ([0-9]+(?:\.[0-9]+)?) and d = ([0-9]+(?:\.[0-9]+)?) vote, the naive guess is their average \(([0-9]+(?:\.[0-9]+)?)\+([0-9]+(?:\.[0-9]+)?)\)/([0-9]+(?:\.[0-9]+)?) = ([0-9]+(?:\.[0-9]+)?)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the neighbour-vote example was not found")
+    first = float(match.group(1))
+    second = float(match.group(2))
+    stated = float(match.group(6))
+    computed = (first + second) / 2
+    if not close_enough(stated, computed):
+        violations.append(f"the neighbour vote states {stated}, which is not {computed}")
+
+    match = re.search(
+        r"land at \((-?[0-9]+(?:\.[0-9]+)?),\s*(-?[0-9]+(?:\.[0-9]+)?)\) and \((-?[0-9]+(?:\.[0-9]+)?),\s*(-?[0-9]+(?:\.[0-9]+)?)\) — distance sqrt\(([0-9]+(?:\.[0-9]+)?)\+([0-9]+(?:\.[0-9]+)?)\) ~= ([0-9]+(?:\.[0-9]+)?)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the map-distance example was not found")
+    origin = (float(match.group(1)), float(match.group(2)))
+    neighbour = (float(match.group(3)), float(match.group(4)))
+    stated = float(match.group(7))
+    computed = ((neighbour[0] - origin[0]) ** 2 + (neighbour[1] - origin[1]) ** 2) ** 0.5
+    if not close_enough(stated, computed):
+        violations.append(f"the map-distance example states {stated}, which is not {computed:.4f}")
+
+    match = re.search(
+        r"while a seizure window lands at \((-?[0-9]+(?:\.[0-9]+)?),\s*(-?[0-9]+(?:\.[0-9]+)?)\), distance about ([0-9]+(?:\.[0-9]+)?)",
+        text,
+    )
+    if not match:
+        raise Unreadable("the seizure-window distance was not found")
+    seizure = (float(match.group(1)), float(match.group(2)))
+    stated = float(match.group(3))
+    computed = ((seizure[0] - origin[0]) ** 2 + (seizure[1] - origin[1]) ** 2) ** 0.5
+    if not close_enough(stated, computed, tolerance=0.05):
+        violations.append(f"the seizure-window distance states {stated}, which is not {computed:.4f}")
+    return violations
+
+
 CHECKS = (
     ("plan ordering", check_plan_ordering),
     ("layout table", check_layout_table),
+    ("toolkit function", check_toolkit_function),
+    ("toolkit ratios", check_toolkit_ratios),
+    ("auroc example", check_auroc_example),
+    ("sph and sop grading", check_sph_sop_grading),
+    ("event-level table", check_event_table),
+    ("false-alarm scenario", check_false_alarm_scenario),
+    ("information counting", check_information_counting),
+    ("per-patient spread", check_per_patient_spread),
+    ("geometry drift", check_geometry_drift),
+    ("masked window", check_masked_window),
+    ("embedding distances", check_embedding_distances),
 )
-
 
 def main(argv: list[str] | None = None) -> int:
     """Run every check and report the result.
