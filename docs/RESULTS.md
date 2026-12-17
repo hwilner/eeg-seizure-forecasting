@@ -85,11 +85,12 @@
 
 ## Table 8. Validation record (completed)
 
-*Table 8: Test and validation status per branch. This repository has no committed code yet, so there is nothing to run; the first test suite arrives with issues #5/#6 (synthetic, data-free). Real-data compute is deferred.*
+*Table 8: Test and validation status per branch. This repository commits no research code yet, so there is nothing to run; the first test suite arrives with issues #5/#6 (synthetic, data-free). The repository's own documentation checks are recorded in the dated rows below. Real-data compute is deferred.*
 
 | Branch | Commit | Command | Result | Date | Notes |
 |---|---|---|---|---|---|
 | main | ba4c3e8 | — | N/A — no code committed | 2026-11-19 | Docs-only restructure (README + this file); `pytest` becomes meaningful with issues #5/#6 |
+| main | ea3d914 | `python tools/check_docs.py`; `python tools/check_guards.py` | 16 checks passed; 16 mutations applied and rejected | 2026-12-17 | Software verification of the documentation, repeated in a fresh clone of `origin`; CI run 49998417994 green on Python 3.10/3.11/3.12. Fills no pre-registered cell and produces no empirical result. See `docs/VERIFICATION.md`. |
 | main | — | MLSPred-Bench runs | DEFERRED (needs environment/data — TUEG/TUSZ DUA + companion encoder) | — | Issues #2/#10; blocked chain #4→#2→#3→#1 |
 
 ## Negative and boundary results policy

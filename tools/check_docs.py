@@ -346,6 +346,14 @@ def unwrap_paragraphs(text: str) -> str:
     buffer: list[str] = []
     in_fence = False
     for line in text.splitlines():
+        if line.strip().startswith("|"):
+            # A table row is its own paragraph, so that a dated row keeps its
+            # own record of what was true at that revision.
+            if buffer:
+                output.append(" ".join(buffer))
+                buffer = []
+            output.append(line.strip())
+            continue
         if line.strip().startswith("```"):
             if buffer:
                 output.append(" ".join(buffer))
@@ -1162,6 +1170,21 @@ SCOPE_QUALIFIERS = (
     "no code",
 )
 
+# A claim that the repository holds no code, and the modifier that scopes it.
+ABSENCE_CLAIM = re.compile(r"no\s+(?:(\w+)\s+)?(?:committed\s+)?code\b")
+
+# The kinds of code the plan delivers, which are the kinds that are absent.
+SCOPED_ABSENCE = ("research code", "forecasting code")
+SCOPE_QUALIFIERS = (
+    "planned",
+    "committed",
+    "deliverable of",
+    "not yet",
+    "yet",
+    "only",
+    "no code",
+)
+
 # The documents that carry the caption of Figure 1.
 FIGURE_DOCUMENTS = (
     "README.md",
@@ -1205,21 +1228,32 @@ def check_scope_claims(root: Path) -> list[str]:
         A list of violation messages; empty when the claims are qualified.
     """
     violations: list[str] = []
+    commits_code = any(root.glob("**/*.py"))
     for document in tracked_documents(root):
-        text = unwrap_paragraphs(read_text(root, str(document.relative_to(root))))
-        for paragraph in text.split("\n"):
+        relative = str(document.relative_to(root))
+        for paragraph in unwrap_paragraphs(read_text(root, relative)).split("\n"):
+            if paragraph.strip().startswith("|"):
+                # A dated validation row records what was true at that revision.
+                continue
             for sentence in re.split(r"(?<=[.!?])\s+", paragraph):
                 lowered = sentence.lower()
-                if not any(subject in lowered for subject in SCOPE_SUBJECTS):
-                    continue
-                if not any(content in lowered for content in SCOPE_CONTENT):
-                    continue
-                if any(qualifier in lowered for qualifier in SCOPE_QUALIFIERS):
-                    continue
-                violations.append(
-                    f"{document.relative_to(root)}: the claim {sentence.strip()[:120]!r} lists "
-                    "content without saying that it is planned"
-                )
+                if (
+                    any(subject in lowered for subject in SCOPE_SUBJECTS)
+                    and any(content in lowered for content in SCOPE_CONTENT)
+                    and not any(qualifier in lowered for qualifier in SCOPE_QUALIFIERS)
+                ):
+                    violations.append(
+                        f"{relative}: the claim {sentence.strip()[:120]!r} lists "
+                        "content without saying that it is planned"
+                    )
+                if ABSENCE_CLAIM.search(lowered):
+                    scoped = any(kind in lowered for kind in SCOPED_ABSENCE)
+                    if not scoped and commits_code:
+                        violations.append(
+                            f"{relative}: the claim {sentence.strip()[:120]!r} says the "
+                            "repository holds no code, while it commits the tooling "
+                            "under tools/"
+                        )
     return violations
 
 
